@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-02-28
+
+### Changed
+
+- README: expanded option examples and usage for both `extract` and `replay`
+- README: added optional one-liners for manual export (author, since, branch)
+- README: documented commits file format fields; added Best practices section
+
 ## [0.1.0] - 2026-02-28
 
 ### Added
