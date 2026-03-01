@@ -75,12 +75,12 @@ Extract commit history from one or more repositories.
 git-greener extract <repos...> [options]
 ```
 
-| Option | Description |
-|--------|-------------|
-| `-a, --author <email>` | Filter commits by author email |
-| `-s, --since <date>` | Only include commits after this date |
-| `-u, --until <date>` | Only include commits before this date |
-| `-o, --out <file>` | Write to file (default: stdout) |
+| Option                     | Description                            |
+| -------------------------- | -------------------------------------- |
+| `-a, --author <email>`     | Filter commits by author email         |
+| `-s, --since <date>`       | Only include commits after this date   |
+| `-u, --until <date>`       | Only include commits before this date  |
+| `-o, --out <file>`         | Write to file (default: stdout)        |
 | `-b, --branches <pattern>` | Branch to extract from (default: HEAD) |
 
 **Examples:**
@@ -104,15 +104,15 @@ Replay commit history into the current repository.
 git-greener replay <file> [options]
 ```
 
-| Option | Description |
-|--------|-------------|
-| `--execute` | Actually run (default is dry-run) |
-| `--redact` | Replace commit messages with "work commit N" |
-| `--batch` | Use `git fast-import` for large repos |
-| `-y, --yes` | Skip interactive confirmation |
-| `-a, --author <email>` | Only replay commits by this author |
-| `-s, --since <date>` | Only replay commits after this date |
-| `-u, --until <date>` | Only replay commits before this date |
+| Option                 | Description                                  |
+| ---------------------- | -------------------------------------------- |
+| `--execute`            | Actually run (default is dry-run)            |
+| `--redact`             | Replace commit messages with "work commit N" |
+| `--batch`              | Use `git fast-import` for large repos        |
+| `-y, --yes`            | Skip interactive confirmation                |
+| `-a, --author <email>` | Only replay commits by this author           |
+| `-s, --since <date>`   | Only replay commits after this date          |
+| `-u, --until <date>`   | Only replay commits before this date         |
 
 **Examples:**
 
@@ -155,6 +155,7 @@ git-greener replay commits.txt --execute --author="you@company.com" --since="202
 ```
 
 Example:
+
 ```
 a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0 | 2024-03-15T10:30:00-06:00 | dev@company.com | Add authentication module
 ```

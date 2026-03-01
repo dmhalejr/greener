@@ -74,9 +74,7 @@ describe('extract command', () => {
       branches: 'HEAD',
     });
 
-    const warnCall = consoleSpy.mock.calls.find((c) =>
-      String(c[0]).includes('No commits found')
-    );
+    const warnCall = consoleSpy.mock.calls.find((c) => String(c[0]).includes('No commits found'));
     expect(warnCall).toBeTruthy();
 
     consoleSpy.mockRestore();

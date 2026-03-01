@@ -110,9 +110,7 @@ describe('redactMessages', () => {
   });
 
   it('preserves dates and SHAs', () => {
-    const commits = [
-      { sha: 'aaa', date: '2024-01-01T10:00:00-06:00', message: 'secret' },
-    ];
+    const commits = [{ sha: 'aaa', date: '2024-01-01T10:00:00-06:00', message: 'secret' }];
 
     const redacted = redactMessages(commits);
 
@@ -146,9 +144,7 @@ describe('filterByAuthor', () => {
   });
 
   it('skips commits without author field', () => {
-    const noAuthor = [
-      { sha: 'aaa', date: '2024-01-01T10:00:00-06:00', message: 'a' },
-    ];
+    const noAuthor = [{ sha: 'aaa', date: '2024-01-01T10:00:00-06:00', message: 'a' }];
     const filtered = filterByAuthor(noAuthor, 'alice');
     expect(filtered).toHaveLength(0);
   });

@@ -97,7 +97,9 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   // 7. Warn if repo has existing commits
   const existingCount = await getCommitCount();
   if (existingCount > 0) {
-    warn(`This repo already has ${existingCount} commits. Replaying will add ${commits.length} empty commits on top.`);
+    warn(
+      `This repo already has ${existingCount} commits. Replaying will add ${commits.length} empty commits on top.`
+    );
   }
 
   // 8. Build summary
@@ -154,7 +156,12 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
 }
 
 async function showDryRunSummary(
-  summary: { filteredCommits: number; totalCommits: number; dateRange: { earliest: string; latest: string }; targetBranch: string },
+  summary: {
+    filteredCommits: number;
+    totalCommits: number;
+    dateRange: { earliest: string; latest: string };
+    targetBranch: string;
+  },
   commits: Commit[]
 ): Promise<void> {
   console.log(`  Commits to replay:  ${summary.filteredCommits}`);

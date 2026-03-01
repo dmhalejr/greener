@@ -117,11 +117,7 @@ export function filterByAuthor(commits: Commit[], author: string): Commit[] {
   return commits.filter((c) => c.author?.toLowerCase().includes(needle));
 }
 
-export function filterByDateRange(
-  commits: Commit[],
-  since?: string,
-  until?: string
-): Commit[] {
+export function filterByDateRange(commits: Commit[], since?: string, until?: string): Commit[] {
   return commits.filter((c) => {
     const commitDate = new Date(c.date).getTime();
     if (since && commitDate < new Date(since).getTime()) return false;

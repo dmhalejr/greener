@@ -26,12 +26,8 @@ export function generateFastImportStream(
 
     lines.push(`commit refs/heads/${branch}`);
     lines.push(`mark :${markNum}`);
-    lines.push(
-      `author ${committerName} <${committerEmail}> ${epoch} ${tzOffset}`
-    );
-    lines.push(
-      `committer ${committerName} <${committerEmail}> ${epoch} ${tzOffset}`
-    );
+    lines.push(`author ${committerName} <${committerEmail}> ${epoch} ${tzOffset}`);
+    lines.push(`committer ${committerName} <${committerEmail}> ${epoch} ${tzOffset}`);
 
     const msg = commit.message + '\n';
     const msgBytes = Buffer.byteLength(msg, 'utf8');
