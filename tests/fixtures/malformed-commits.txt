@@ -1,0 +1,6 @@
+This is not a valid commit line
+a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0 | 2024-03-15T10:30:00-06:00 | user@work.com | Valid commit
+INVALID_SHA | 2024-03-14T09:00:00-06:00 | user@work.com | Bad SHA
+b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0a1 | not-a-date | user@work.com | Bad date
+another garbage line here
+c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0a1b2 | 2024-03-13T14:45:00-06:00 | other@work.com | Also valid
