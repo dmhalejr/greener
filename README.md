@@ -97,13 +97,13 @@ Extract commit history from one or more repositories. Use this when you have `gi
 git-greener extract <repos...> [options]
 ```
 
-| Option                     | Description                                                            |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `-a, --author <email>`     | Only include commits by this author (matches exact email)              |
-| `-s, --since <date>`       | Only commits on or after this date (ISO 8601, e.g. `2024-01-01`)      |
-| `-u, --until <date>`        | Only commits on or before this date                                   |
-| `-o, --out <file>`         | Write output to this file (default: stdout)                            |
-| `-b, --branches <pattern>` | Branch name or glob to extract from (default: current HEAD)            |
+| Option                     | Description                                                      |
+| -------------------------- | ---------------------------------------------------------------- |
+| `-a, --author <email>`     | Only include commits by this author (matches exact email)        |
+| `-s, --since <date>`       | Only commits on or after this date (ISO 8601, e.g. `2024-01-01`) |
+| `-u, --until <date>`       | Only commits on or before this date                              |
+| `-o, --out <file>`         | Write output to this file (default: stdout)                      |
+| `-b, --branches <pattern>` | Branch name or glob to extract from (default: current HEAD)      |
 
 **Examples:**
 
@@ -140,15 +140,15 @@ Replay commit history from a commits file into the **current** repository. Run t
 git-greener replay <file> [options]
 ```
 
-| Option                 | Description                                                                 |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `--execute`            | Apply changes (without this, replay is **dry-run only**)                    |
-| `--redact`             | Replace every message with `work commit 1`, `work commit 2`, … for privacy   |
-| `--batch`              | Use `git fast-import`; use for very large histories (thousands of commits)  |
+| Option                 | Description                                                                |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `--execute`            | Apply changes (without this, replay is **dry-run only**)                   |
+| `--redact`             | Replace every message with `work commit 1`, `work commit 2`, … for privacy |
+| `--batch`              | Use `git fast-import`; use for very large histories (thousands of commits) |
 | `-y, --yes`            | Do not prompt for confirmation (useful in scripts)                         |
-| `-a, --author <email>` | Only replay commits whose author email matches (e.g. filter to your email)   |
-| `-s, --since <date>`   | Only replay commits on or after this date (ISO 8601)                        |
-| `-u, --until <date>`   | Only replay commits on or before this date                                  |
+| `-a, --author <email>` | Only replay commits whose author email matches (e.g. filter to your email) |
+| `-s, --since <date>`   | Only replay commits on or after this date (ISO 8601)                       |
+| `-u, --until <date>`   | Only replay commits on or before this date                                 |
 
 **Examples:**
 
