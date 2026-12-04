@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-04
+
+### Changed
+
+- Upgrade vitest 3→5 and @types/node 20→22; pin vite override to clear all dependency advisories
+- Add `npm audit --omit=dev --audit-level=high` step to CI to catch future production dep issues
+- Add `.env` / `.env.*` to `.gitignore`
+
+### Fixed
+
+- Branch/ref values starting with `-` are now rejected in `extract` to prevent git flag injection
+- ISO date regex anchored at both ends to prevent malformed dates passing validation
+- `showDryRunSummary` made synchronous (had no awaits; orphaned `await` at call site removed)
+
+### Added
+
+- `AGENTS.md` at repo root and `.agents/context.md` for AI agent context (architecture, security rationale, known limitations)
+
 ## [0.1.1] - 2026-02-28
 
 ### Changed
