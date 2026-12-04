@@ -54,7 +54,9 @@ export async function handleExtract(repos: string[], options: ExtractOptions): P
   // Sort newest-first for output (matches git log default)
   const sorted = sortChronologically(commits).reverse();
 
-  const formatted = sorted.map((c) => `${c.sha} | ${c.date} | ${c.author} | ${c.message}`).join('\n');
+  const formatted = sorted
+    .map((c) => `${c.sha} | ${c.date} | ${c.author} | ${c.message}`)
+    .join('\n');
 
   if (options.out) {
     const outPath = resolvePath(options.out);

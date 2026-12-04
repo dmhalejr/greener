@@ -26,6 +26,7 @@ two subtleties worth knowing:
 ### Why does the parser auto-detect field count?
 
 The commit file format has two variants:
+
 - 3-field: `sha | date | message` (extracted without `--author`)
 - 4-field: `sha | date | author | message` (required for `--author` filtering on replay)
 

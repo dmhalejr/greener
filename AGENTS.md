@@ -64,12 +64,12 @@ Dates use an anchored ISO 8601 regex. See security notes below before loosening 
 
 ## Security-Sensitive Areas
 
-| Location | What to protect |
-|---|---|
-| `src/core/git.ts` → `extractLog()` | Branch validation — `startsWith('-')` check prevents git flag injection |
+| Location                                | What to protect                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `src/core/git.ts` → `extractLog()`      | Branch validation — `startsWith('-')` check prevents git flag injection              |
 | `src/core/parser.ts` → `ISO_DATE_REGEX` | Regex must stay anchored at both ends — guards against trailing garbage reaching git |
-| `.github/workflows/ci.yml` | `npm audit --omit=dev --audit-level=high` step must not be removed |
-| `package.json` → `overrides.vite` | Pins patched vite; remove only after confirming vitest pulls in a clean version |
+| `.github/workflows/ci.yml`              | `npm audit --omit=dev --audit-level=high` step must not be removed                   |
+| `package.json` → `overrides.vite`       | Pins patched vite; remove only after confirming vitest pulls in a clean version      |
 
 Do not remove or relax these controls without reading `.agents/context.md` for the full rationale.
 
