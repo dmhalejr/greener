@@ -103,6 +103,13 @@ describe('git operations', () => {
       expect(lines).toHaveLength(3);
       expect(lines[0]).toMatch(/^[0-9a-f]{40} \|/);
     });
+
+    it('rejects branches values that start with a dash', async () => {
+      repo = await createTempRepoWithCommits(1);
+      await expect(
+        extractLog(repo.path, { branches: '--config=core.hooksPath=/tmp/evil' })
+      ).rejects.toThrow('Invalid branch/ref value');
+    });
   });
 
   describe('getGitUserName / getGitUserEmail', () => {

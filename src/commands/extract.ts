@@ -54,13 +54,13 @@ export async function handleExtract(repos: string[], options: ExtractOptions): P
   // Sort newest-first for output (matches git log default)
   const sorted = sortChronologically(commits).reverse();
 
-  const output = sorted.map((c) => `${c.sha} | ${c.date} | ${c.author} | ${c.message}`).join('\n');
+  const formatted = sorted.map((c) => `${c.sha} | ${c.date} | ${c.author} | ${c.message}`).join('\n');
 
   if (options.out) {
     const outPath = resolvePath(options.out);
-    await writeFile(outPath, output + '\n', 'utf8');
+    await writeFile(outPath, formatted + '\n', 'utf8');
     success(`Extracted ${sorted.length} commits to ${outPath}`);
   } else {
-    process.stdout.write(output + '\n');
+    process.stdout.write(formatted + '\n');
   }
 }

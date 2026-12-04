@@ -3,10 +3,7 @@ import { Commit } from '../types';
 
 function formatTimezoneOffset(isoDate: string): string {
   const match = isoDate.match(/([+-]\d{2}):(\d{2})$/);
-  if (match) {
-    return `${match[1]}${match[2]}`;
-  }
-  return '+0000';
+  return match ? `${match[1]}${match[2]}` : '+0000';
 }
 
 export function generateFastImportStream(
@@ -17,8 +14,7 @@ export function generateFastImportStream(
 ): string {
   const lines: string[] = [];
 
-  for (let i = 0; i < commits.length; i++) {
-    const commit = commits[i];
+  for (const [i, commit] of commits.entries()) {
     const markNum = i + 1;
 
     const epoch = Math.floor(new Date(commit.date).getTime() / 1000);

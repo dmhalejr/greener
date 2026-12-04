@@ -63,11 +63,15 @@ export async function extractLog(
   cwd: string,
   options: { author?: string; since?: string; until?: string; branches?: string }
 ): Promise<string> {
+  const branches = options.branches || 'HEAD';
+  if (branches.startsWith('-')) {
+    throw new Error(`Invalid branch/ref value: "${branches}"`);
+  }
   const args = ['log', '--pretty=format:%H | %aI | %ae | %s'];
   if (options.author) args.push('--author', options.author);
   if (options.since) args.push('--since', options.since);
   if (options.until) args.push('--until', options.until);
-  args.push(options.branches || 'HEAD');
+  args.push(branches);
   return gitExec(args, { cwd });
 }
 

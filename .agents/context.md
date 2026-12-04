@@ -1,0 +1,115 @@
+# git-greener — Extended Agent Context
+
+This file supplements `AGENTS.md` at the repo root with deeper rationale for architectural
+choices, security decisions, and known limitations.
+
+---
+
+## Architectural Decisions
+
+### Why two replay modes?
+
+Sequential mode (`createEmptyCommit()`) calls `git commit --allow-empty` once per commit via
+`execFile`. Simple and correct, but slow for thousands of commits — each call forks a process.
+
+Batch mode (`runFastImport()`) generates a git fast-import stream and pipes it to
+`git fast-import` in one process. Orders of magnitude faster for large histories. It has
+two subtleties worth knowing:
+
+1. **Length-delimited commit messages**: fast-import requires `data <N>\n<message>\n` where N
+   is the byte length, not the character length. See `generateFastImportStream()` in
+   `src/core/fast-import.ts` — it uses `Buffer.byteLength(message, 'utf8')`.
+
+2. **Timezone format**: fast-import wants `+HHMM` (no colon), not the ISO 8601 `+HH:MM` that
+   git log emits. `formatTimezoneOffset()` strips the colon.
+
+### Why does the parser auto-detect field count?
+
+The commit file format has two variants:
+- 3-field: `sha | date | message` (extracted without `--author`)
+- 4-field: `sha | date | author | message` (required for `--author` filtering on replay)
+
+Rather than requiring users to declare the format or re-extract with a flag, the parser reads
+the first valid line and infers the format from it (`detectFieldCount()`). Once detected, the
+format is locked for the rest of the file. This keeps the CLI ergonomic for existing exports.
+
+### Why does `--branches` default to `HEAD` rather than `--all`?
+
+`--all` would include remote-tracking refs and tags, which is rarely what a user wants when
+migrating a single branch's contribution graph. `HEAD` is the safe default; users can pass
+any branch name, tag, or refspec explicitly. The value is validated before being appended to
+the git args array (see security note below).
+
+---
+
+## Security Decisions
+
+### Branch name validation — `startsWith('-')` check in `extractLog()`
+
+git treats arguments that start with `-` as flags. If a user (or an upstream caller) passes a
+branch value like `--config=core.hooksPath=/tmp/evil`, git would interpret it as a config
+override and potentially execute attacker-controlled git hooks.
+
+`execFile` already prevents shell injection (no shell is spawned), but git itself would still
+interpret a leading-dash value as a flag. The `startsWith('-')` check in `extractLog()` closes
+this vector. It is intentional. Do not remove or weaken it.
+
+### ISO date regex must stay anchored at both ends
+
+`/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/`
+
+Without the `^` and `$` anchors, a value like `2024-01-01T00:00:00Z; rm -rf /` would match the
+embedded ISO substring and pass validation. The anchors ensure the entire string is a valid date
+and nothing else. This date is later passed to `git commit --date` and `GIT_COMMITTER_DATE` —
+both of which are subprocess arguments, not shell-expanded, but defence in depth requires the
+validation to be strict.
+
+### `npm audit --omit=dev --audit-level=high` in CI
+
+This step audits only the production distribution (the packages in `dependencies`, not
+`devDependencies`). It runs before tests so a future high/critical production dep vulnerability
+fails CI immediately rather than silently shipping. Do not remove it; that would leave the
+published package's transitive deps unmonitored.
+
+### `overrides.vite` in package.json
+
+vitest depends on vite. Older vite versions carried advisories. The `overrides` field forces npm
+to resolve vite to a patched version. If you upgrade vitest, verify that the new vitest version's
+own peer dep pulls in a clean vite before removing the override.
+
+---
+
+## Known Limitations
+
+### CRLF line endings on Windows
+
+On Windows, writing `git log` output with shell redirection (`>`) or `process.stdout` may produce
+CRLF line endings. The parser calls `.trim()` on each line, so CRLF is handled correctly. This
+has not been explicitly integration-tested end-to-end on Windows, though the CI matrix includes
+`windows-latest`.
+
+### Pipe characters in commit messages
+
+Commit messages may contain `|`. The parser splits on `|` and re-joins the tail with `|` to
+recover the full message:
+
+```typescript
+const [sha, date, author, ...messageParts] = parts;
+const message = messageParts.join('|').trim();
+```
+
+Do not simplify this to a fixed-index split without testing against commits whose messages
+contain `|`.
+
+### Large binary repos and maxBuffer
+
+`gitExec()` sets `maxBuffer: 50 * 1024 * 1024` (50 MB). Repos with extremely long histories
+(100k+ commits with long messages) could exceed this. The error surfaces as `Error: stdout
+maxBuffer length exceeded`. A workaround is to use `--since`/`--until` to split the extraction
+into chunks. A streaming parser is a possible future improvement but has not been implemented.
+
+### `--branches` does not support glob patterns
+
+The `--branches` option passes its value as a single positional argument to `git log`. Git
+supports glob patterns like `'feature/*'` for log, but those require shell globbing or passing
+multiple `--branches=` flags. The current interface does not support multi-branch globs.

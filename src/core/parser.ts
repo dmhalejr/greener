@@ -3,22 +3,18 @@ import { Commit, ParseResult } from '../types';
 
 const COMMIT_LINE_3FIELD = /^[0-9a-f]{40}\s*\|/i;
 const SHA_REGEX = /^[0-9a-f]{40}$/i;
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function detectFieldCount(parts: string[]): 3 | 4 | null {
   if (parts.length < 3) return null;
 
-  const [sha, date, third, ...rest] = parts;
+  const [sha, date, third] = parts;
 
   if (!SHA_REGEX.test(sha.trim())) return null;
   if (!ISO_DATE_REGEX.test(date.trim())) return null;
 
-  if (EMAIL_REGEX.test(third.trim()) && rest.length >= 1) {
-    return 4;
-  }
-
-  return 3;
+  return EMAIL_REGEX.test(third.trim()) && parts.length >= 4 ? 4 : 3;
 }
 
 export async function parseCommitsFile(filePath: string): Promise<ParseResult> {
@@ -30,8 +26,8 @@ export async function parseCommitsFile(filePath: string): Promise<ParseResult> {
   let hasAuthorField = false;
   let detectedFormat: 3 | 4 | null = null;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  for (const [i, rawLine] of lines.entries()) {
+    const line = rawLine.trim();
     if (!line) {
       skippedLines++;
       continue;
@@ -46,9 +42,7 @@ export async function parseCommitsFile(filePath: string): Promise<ParseResult> {
 
     if (detectedFormat === null) {
       detectedFormat = detectFieldCount(parts);
-      if (detectedFormat === 4) {
-        hasAuthorField = true;
-      }
+      hasAuthorField = detectedFormat === 4;
     }
 
     if (detectedFormat === 4) {

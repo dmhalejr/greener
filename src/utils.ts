@@ -2,11 +2,10 @@ import { access, constants } from 'fs/promises';
 import { resolve, isAbsolute } from 'path';
 
 export function resolvePath(inputPath: string): string {
-  if (inputPath.startsWith('~')) {
-    const home = process.env.HOME || process.env.USERPROFILE || '';
-    inputPath = inputPath.replace(/^~/, home);
-  }
-  return isAbsolute(inputPath) ? inputPath : resolve(process.cwd(), inputPath);
+  const path = inputPath.startsWith('~')
+    ? inputPath.replace(/^~/, process.env.HOME || process.env.USERPROFILE || '')
+    : inputPath;
+  return isAbsolute(path) ? path : resolve(process.cwd(), path);
 }
 
 export async function isReadable(path: string): Promise<boolean> {

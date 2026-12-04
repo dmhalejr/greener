@@ -121,7 +121,7 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   // 9. Dry-run mode (default)
   if (!options.execute) {
     dryRunBanner();
-    await showDryRunSummary(summary, commits);
+    showDryRunSummary(summary, commits);
     return;
   }
 
@@ -155,7 +155,7 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   console.log(`  git push --force-with-lease origin ${targetBranch}`);
 }
 
-async function showDryRunSummary(
+function showDryRunSummary(
   summary: {
     filteredCommits: number;
     totalCommits: number;
@@ -163,7 +163,7 @@ async function showDryRunSummary(
     targetBranch: string;
   },
   commits: Commit[]
-): Promise<void> {
+): void {
   console.log(`  Commits to replay:  ${summary.filteredCommits}`);
   if (summary.filteredCommits !== summary.totalCommits) {
     console.log(`  Total in file:      ${summary.totalCommits}`);
@@ -183,8 +183,7 @@ async function showDryRunSummary(
 }
 
 async function replaySequential(commits: Commit[]): Promise<void> {
-  for (let i = 0; i < commits.length; i++) {
-    const c = commits[i];
+  for (const [i, c] of commits.entries()) {
     progress(i + 1, commits.length, c.message.slice(0, 50));
     await createEmptyCommit(c.message, c.date);
   }
