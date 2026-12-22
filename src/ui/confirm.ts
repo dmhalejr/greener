@@ -18,7 +18,9 @@ export async function showSummaryAndConfirm(summary: ReplaySummary): Promise<boo
     `  Spanning:           ${pc.cyan(formatDateRange(summary.dateRange.earliest, summary.dateRange.latest))}`
   );
   console.log(`  Target branch:      ${pc.cyan(summary.targetBranch)}`);
-  console.log(`  Backup branch:      ${pc.cyan(summary.backupBranch)}`);
+  if (summary.backupBranch) {
+    console.log(`  Backup branch:      ${pc.cyan(summary.backupBranch)}`);
+  }
   console.log('');
 
   const first = summary.sampleCommits.slice(0, 3);

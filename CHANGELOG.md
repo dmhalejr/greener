@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Author values such as `root@localhost` no longer cause author emails to be written into replayed commit messages
 - Commits with an empty message no longer abort a sequential replay midway
 - An unparseable `--since` / `--until` on `replay` is now an error instead of being silently ignored
+- `--version` now reports the version from `package.json` (it was stuck at 0.1.0)
+- Failures print a single `error` line and exit 1 instead of an unhandled-rejection stack trace
+- The backup branch named in the replay confirmation is now the one actually created, and is omitted when no backup is made
+- Dates that match the ISO shape but are not real dates (e.g. month 13) are rejected by the parser
+- `~user/path` is no longer expanded as if it were `~/path`
 
 ## [0.1.2] - 2026-12-04
 

@@ -4,6 +4,12 @@ import { Commit, ParseResult } from '../types';
 const COMMIT_LINE = /^[0-9a-f]{40}\s*\|/i;
 const SHA_REGEX = /^[0-9a-f]{40}$/i;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/;
+// Shape first (anchored regex), then value: 2024-13-45T99:00:00Z has the right shape but is not
+// a date, and would otherwise reach git as NaN.
+function isValidDate(date: string): boolean {
+  return ISO_DATE_REGEX.test(date) && !Number.isNaN(new Date(date).getTime());
+}
+
 // The author field as git emits it for %ae: empty, or a whitespace-free token containing "@".
 // Deliberately looser than a "real" email check so addresses like root@localhost count.
 const AUTHOR_FIELD_REGEX = /^(\S*@\S*)?$/;
@@ -54,7 +60,7 @@ export async function parseCommitsFile(filePath: string): Promise<ParseResult> {
       errors.push(`Line ${lineNumber}: invalid SHA "${sha}"`);
       continue;
     }
-    if (!ISO_DATE_REGEX.test(date)) {
+    if (!isValidDate(date)) {
       errors.push(`Line ${lineNumber}: invalid date "${date}"`);
       continue;
     }

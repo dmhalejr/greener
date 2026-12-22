@@ -7,12 +7,18 @@ export async function gitExec(
   args: string[],
   options?: { cwd?: string; env?: Record<string, string> }
 ): Promise<string> {
-  const { stdout } = await execFileAsync('git', args, {
-    cwd: options?.cwd,
-    env: { ...process.env, ...options?.env },
-    maxBuffer: 50 * 1024 * 1024,
-  });
-  return stdout;
+  try {
+    const { stdout } = await execFileAsync('git', args, {
+      cwd: options?.cwd,
+      env: { ...process.env, ...options?.env },
+      maxBuffer: 50 * 1024 * 1024,
+    });
+    return stdout;
+  } catch (e) {
+    // Surface git's own message rather than Node's "Command failed: <full argv>" dump.
+    const stderr = (e as { stderr?: string }).stderr?.trim();
+    throw new Error(`git ${args[0]} failed: ${stderr || (e as Error).message}`, { cause: e });
+  }
 }
 
 export async function createEmptyCommit(message: string, date: string): Promise<void> {
@@ -50,9 +56,14 @@ export async function getCurrentBranch(cwd?: string): Promise<string> {
   }
 }
 
-export async function createBackupBranch(cwd?: string): Promise<string> {
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const branchName = `backup-before-greener-${timestamp}`;
+export function backupBranchName(): string {
+  return `backup-before-greener-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+}
+
+export async function createBackupBranch(
+  cwd?: string,
+  branchName: string = backupBranchName()
+): Promise<string> {
   await gitExec(['branch', branchName], { cwd });
   return branchName;
 }

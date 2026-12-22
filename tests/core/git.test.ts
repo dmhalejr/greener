@@ -78,6 +78,14 @@ describe('git operations', () => {
       const branchName = await createBackupBranch(repo.path);
       expect(branchName).toMatch(/^backup-before-greener-/);
     });
+
+    it('creates the branch under the name it is given', async () => {
+      repo = await createTempRepoWithCommits(1);
+      const branchName = await createBackupBranch(repo.path, 'backup-before-greener-fixed');
+      expect(branchName).toBe('backup-before-greener-fixed');
+      const branches = await gitExec(['branch', '--list', 'backup-*'], { cwd: repo.path });
+      expect(branches.trim()).toBe('backup-before-greener-fixed');
+    });
   });
 
   describe('getCommitCount', () => {

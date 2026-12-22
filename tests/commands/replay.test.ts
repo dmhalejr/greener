@@ -208,6 +208,37 @@ describe('replay command', () => {
       });
     }
 
+    async function backupBranches(): Promise<string[]> {
+      const out = await gitExec(['branch', '--list', 'backup-before-greener-*'], {
+        cwd: repo.path,
+      });
+      return out.split('\n').filter((l) => l.trim());
+    }
+
+    it('creates one backup branch pointing at the pre-replay tip', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE);
+      const tip = (await gitExec(['rev-parse', 'HEAD'], { cwd: repo.path })).trim();
+      const restore = silence();
+
+      await handleReplay(commitsFile, { ...run, batch: false });
+
+      restore();
+      const backups = await backupBranches();
+      expect(backups).toHaveLength(1);
+      const backupTip = await gitExec(['rev-parse', backups[0].trim()], { cwd: repo.path });
+      expect(backupTip.trim()).toBe(tip);
+    });
+
+    it('creates no backup branch in a repo with no commits', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE, { emptyRepo: true });
+      const restore = silence();
+
+      await handleReplay(commitsFile, { ...run, batch: false });
+
+      restore();
+      expect(await backupBranches()).toHaveLength(0);
+    });
+
     it('keeps existing files intact after a batch replay', async () => {
       const commitsFile = await setupRepoAndCommitsFile(THREE);
       await writeFile(join(repo.path, 'README.md'), 'hello');

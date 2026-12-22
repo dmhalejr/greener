@@ -1,15 +1,23 @@
 #!/usr/bin/env node
 
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Command } from 'commander';
 import { handleExtract } from './commands/extract';
 import { handleReplay } from './commands/replay';
+import { error } from './ui/format';
+
+// package.json sits one level above both src/ (dev) and dist/ (published).
+const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
+  version: string;
+};
 
 const program = new Command();
 
 program
   .name('git-greener')
   .description('The grass is always greener on the other side — bring your commits with you.')
-  .version('0.1.0');
+  .version(version);
 
 program
   .command('extract')
@@ -35,4 +43,7 @@ program
   .option('-u, --until <date>', 'only replay commits before this date (YYYY-MM-DD)')
   .action(handleReplay);
 
-program.parse();
+program.parseAsync().catch((e: unknown) => {
+  error(e instanceof Error ? e.message : String(e));
+  process.exit(1);
+});

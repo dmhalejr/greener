@@ -11,6 +11,7 @@ import {
   hasUncommittedChanges,
   getCurrentBranch,
   createBackupBranch,
+  backupBranchName,
   getCommitCount,
   createEmptyCommit,
   getGitUserName,
@@ -120,7 +121,8 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
     error(`Cannot determine the target branch: ${(e as Error).message}`);
     process.exit(1);
   }
-  const backupName = `backup-before-greener-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  // Only a repo with commits gets a backup; name it once so the summary shows the real name.
+  const backupName = existingCount > 0 ? backupBranchName() : undefined;
 
   const summary = {
     totalCommits: totalBeforeFilter,
@@ -151,9 +153,9 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   }
 
   // 11. Create backup branch
-  if (existingCount > 0) {
-    const backup = await createBackupBranch();
-    success(`Backup branch created: ${backup}`);
+  if (backupName) {
+    await createBackupBranch(undefined, backupName);
+    success(`Backup branch created: ${backupName}`);
   }
 
   // 12. Replay commits

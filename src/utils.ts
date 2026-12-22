@@ -1,10 +1,10 @@
 import { access, constants } from 'fs/promises';
+import { homedir } from 'os';
 import { resolve, isAbsolute } from 'path';
 
 export function resolvePath(inputPath: string): string {
-  const path = inputPath.startsWith('~')
-    ? inputPath.replace(/^~/, process.env.HOME || process.env.USERPROFILE || '')
-    : inputPath;
+  // Expand a bare "~" or "~/..." only; "~user" is left alone rather than mangled.
+  const path = /^~(?=$|[\\/])/.test(inputPath) ? homedir() + inputPath.slice(1) : inputPath;
   return isAbsolute(path) ? path : resolve(process.cwd(), path);
 }
 

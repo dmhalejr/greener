@@ -95,6 +95,19 @@ describe('parseCommitsFile', () => {
       expect(result.errors).toHaveLength(2);
     });
 
+    it('rejects dates that have the right shape but are not real dates', async () => {
+      const result = await parse(
+        [
+          `${SHA('a')} | 2024-13-45T10:00:00+00:00 | a@example.com | bad month`,
+          `${SHA('b')} | 2024-01-01T99:00:00Z | a@example.com | bad hour`,
+          `${SHA('c')} | 2024-01-01T10:00:00+00:00 | a@example.com | good`,
+        ].join('\n')
+      );
+
+      expect(result.commits.map((c) => c.message)).toEqual(['good']);
+      expect(result.errors).toHaveLength(2);
+    });
+
     it('keeps author out of the message when the first author is not a dotted email', async () => {
       const result = await parse(
         [
