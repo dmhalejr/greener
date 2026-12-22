@@ -24,7 +24,7 @@ npm run format                         # prettier --write .
 npm audit --omit=dev                   # production dep audit
 ```
 
-CI runs on ubuntu/macos/windows × node 20/22, compiles and smoke-tests the built binary.
+CI runs on ubuntu/macos/windows × node 26 (current LTS), compiles and smoke-tests the built binary.
 See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Project Structure

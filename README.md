@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/git-greener)](https://www.npmjs.com/package/git-greener)
 [![CI](https://github.com/dmhalejr/greener/actions/workflows/ci.yml/badge.svg)](https://github.com/dmhalejr/greener/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D26-brightgreen)](https://nodejs.org)
 
 Replay your git commit history into a new repository with preserved dates. Your GitHub contribution graph comes with you.
 
@@ -83,7 +83,7 @@ npx git-greener <command>
 npm install -g git-greener
 ```
 
-Requires Node.js 20 or later.
+Requires Node.js 26 (current LTS) or later.
 
 ---
 

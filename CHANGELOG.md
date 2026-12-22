@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking:** require Node.js 26 (current LTS). Node 20 and 22 are no longer supported or tested; CI, `engines`, `.nvmrc` and `@types/node` all target 26
 - Status lines (`info`, `done`, `warn`) now go to stderr, so `extract <repo> > commits.txt` writes only commit lines
 - Commit file format (3-field vs 4-field) is now detected from the whole file instead of the first line
 
