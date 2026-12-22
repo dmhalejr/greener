@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Status lines (`info`, `done`, `warn`) now go to stderr, so `extract <repo> > commits.txt` writes only commit lines
+- Commit file format (3-field vs 4-field) is now detected from the whole file instead of the first line
+
+### Fixed
+
+- `replay` no longer crashes in a repository with no commits yet
+- `replay --batch` now works on a branch that already has commits
+- `replay` refuses to run on a detached HEAD instead of creating a branch named `HEAD`
+- Author values such as `root@localhost` no longer cause author emails to be written into replayed commit messages
+- Commits with an empty message no longer abort a sequential replay midway
+- An unparseable `--since` / `--until` on `replay` is now an error instead of being silently ignored
+
 ## [0.1.2] - 2026-12-04
 
 ### Changed

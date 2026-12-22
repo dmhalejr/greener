@@ -16,7 +16,8 @@ export async function gitExec(
 }
 
 export async function createEmptyCommit(message: string, date: string): Promise<void> {
-  await gitExec(['commit', '--allow-empty', '-m', message, '--date', date], {
+  const args = ['commit', '--allow-empty', '--allow-empty-message', '-m', message, '--date', date];
+  await gitExec(args, {
     env: {
       GIT_AUTHOR_DATE: date,
       GIT_COMMITTER_DATE: date,
@@ -39,8 +40,14 @@ export async function hasUncommittedChanges(cwd?: string): Promise<boolean> {
 }
 
 export async function getCurrentBranch(cwd?: string): Promise<string> {
-  const output = await gitExec(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd });
-  return output.trim();
+  // symbolic-ref (unlike rev-parse --abbrev-ref) works on a branch with no commits yet,
+  // and fails on a detached HEAD instead of returning the literal string "HEAD".
+  try {
+    const output = await gitExec(['symbolic-ref', '--short', 'HEAD'], { cwd });
+    return output.trim();
+  } catch {
+    throw new Error('HEAD is detached; check out a branch first.');
+  }
 }
 
 export async function createBackupBranch(cwd?: string): Promise<string> {

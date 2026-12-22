@@ -65,9 +65,29 @@ describe('extract command', () => {
     await repo2.cleanup();
   });
 
+  it('writes only commit lines to stdout', async () => {
+    repo = await createTempRepoWithCommits(2);
+    const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await handleExtract([repo.path], { branches: 'HEAD' });
+
+    const stdout = writeSpy.mock.calls.map((c) => String(c[0])).join('');
+    writeSpy.mockRestore();
+    expect(logSpy).not.toHaveBeenCalled();
+    for (const line of stdout.trim().split('\n')) {
+      expect(line).toMatch(/^[0-9a-f]{40} \|/);
+    }
+    expect(errSpy.mock.calls.some((c) => String(c[0]).includes('Extracting commits'))).toBe(true);
+
+    logSpy.mockRestore();
+    errSpy.mockRestore();
+  });
+
   it('warns when no commits match', async () => {
     repo = await createTempRepoWithCommits(2);
-    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await handleExtract([repo.path], {
       author: 'nonexistent@example.com',

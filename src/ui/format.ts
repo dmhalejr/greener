@@ -1,15 +1,17 @@
 import pc from 'picocolors';
 
+// Status lines go to stderr so stdout carries only data (e.g. `extract > commits.txt`).
+
 export function info(msg: string): void {
-  console.log(pc.blue('info') + ' ' + msg);
+  console.error(pc.blue('info') + ' ' + msg);
 }
 
 export function success(msg: string): void {
-  console.log(pc.green('done') + ' ' + msg);
+  console.error(pc.green('done') + ' ' + msg);
 }
 
 export function warn(msg: string): void {
-  console.log(pc.yellow('warn') + ' ' + msg);
+  console.error(pc.yellow('warn') + ' ' + msg);
 }
 
 export function error(msg: string): void {

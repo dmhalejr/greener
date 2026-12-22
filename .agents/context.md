@@ -30,9 +30,29 @@ The commit file format has two variants:
 - 3-field: `sha | date | message` (extracted without `--author`)
 - 4-field: `sha | date | author | message` (required for `--author` filtering on replay)
 
-Rather than requiring users to declare the format or re-extract with a flag, the parser reads
-the first valid line and infers the format from it (`detectFieldCount()`). Once detected, the
-format is locked for the rest of the file. This keeps the CLI ergonomic for existing exports.
+Rather than requiring users to declare the format or re-extract with a flag, the parser infers
+the format from the whole file (`hasAuthorColumn()`): it is 4-field when at least half of the
+commit lines have four or more parts and a third field that is empty or a whitespace-free token
+containing `@`. Do not go back to deciding from the first line alone — an author like
+`root@localhost`, or one truncated line, then flips the file to 3-field and author emails end up
+inside replayed commit messages.
+
+### Why `git symbolic-ref` for the current branch?
+
+`git rev-parse --abbrev-ref HEAD` exits 128 on a branch with no commits (the normal state of a
+fresh target repo) and returns the literal `HEAD` when detached. `getCurrentBranch()` uses
+`git symbolic-ref --short HEAD`, which works on an unborn branch and fails on a detached HEAD;
+replay refuses to run when detached.
+
+### Why does the batch stream start with `from refs/heads/<branch>^0`?
+
+Only when the branch already has commits. Without it the imported chain has no parent and
+fast-import refuses to move the existing branch ("new tip ... does not contain ...").
+
+### Why do status lines go to stderr?
+
+`info`/`success`/`warn` write to stderr so `extract <repo> > commits.txt` contains only commit
+lines.
 
 ### Why does `--branches` default to `HEAD` rather than `--all`?
 

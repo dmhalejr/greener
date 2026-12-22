@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
 import { join } from 'path';
 import {
   parseCommitsFile,
@@ -62,6 +64,85 @@ describe('parseCommitsFile', () => {
 
     expect(result.commits).toHaveLength(2);
     expect(result.commits[0].message).toBe('fix: handle edge case|add fallback');
+  });
+
+  describe('inline files', () => {
+    const SHA = (c: string) => c.repeat(40);
+    let dir: string;
+
+    async function parse(content: string) {
+      dir = await mkdtemp(join(tmpdir(), 'git-greener-parser-'));
+      const file = join(dir, 'commits.txt');
+      await writeFile(file, content);
+      return parseCommitsFile(file);
+    }
+
+    afterEach(async () => {
+      if (dir) await rm(dir, { recursive: true, force: true });
+    });
+
+    it('rejects dates with trailing garbage or no timezone', async () => {
+      const result = await parse(
+        [
+          `${SHA('a')} | 2024-01-01T10:00:00Z; rm -rf / | a@example.com | garbage`,
+          `${SHA('b')} | 2024-01-01T10:00:00 | a@example.com | no timezone`,
+          `${SHA('c')} | 2024-01-01T10:00:00+00:00 | a@example.com | good`,
+          `${SHA('d')} | 2024-01-01T10:00:00Z | a@example.com | also good`,
+        ].join('\n')
+      );
+
+      expect(result.commits.map((c) => c.message)).toEqual(['good', 'also good']);
+      expect(result.errors).toHaveLength(2);
+    });
+
+    it('keeps author out of the message when the first author is not a dotted email', async () => {
+      const result = await parse(
+        [
+          `${SHA('a')} | 2024-01-01T10:00:00+00:00 | root@localhost | secret a | b`,
+          `${SHA('b')} | 2024-01-02T10:00:00+00:00 | a@example.com | second`,
+        ].join('\n')
+      );
+
+      expect(result.hasAuthorField).toBe(true);
+      expect(result.commits[0].author).toBe('root@localhost');
+      expect(result.commits[0].message).toBe('secret a|b');
+      expect(result.commits[1].message).toBe('second');
+    });
+
+    it('does not flip a 4-field file to 3-field because of one truncated line', async () => {
+      const result = await parse(
+        [
+          `${SHA('a')} | 2024-01-01T10:00:00+00:00 | a@example.com`,
+          `${SHA('b')} | 2024-01-02T10:00:00+00:00 | a@example.com | second`,
+          `${SHA('c')} | 2024-01-03T10:00:00+00:00 | a@example.com | third`,
+        ].join('\n')
+      );
+
+      expect(result.hasAuthorField).toBe(true);
+      expect(result.commits.map((c) => c.message)).toEqual(['second', 'third']);
+      expect(result.errors).toHaveLength(1);
+    });
+
+    it('keeps a 3-field file 3-field when one message looks like "email | text"', async () => {
+      const result = await parse(
+        [
+          `${SHA('a')} | 2024-01-01T10:00:00+00:00 | plain message`,
+          `${SHA('b')} | 2024-01-02T10:00:00+00:00 | me@example.com | odd message`,
+          `${SHA('c')} | 2024-01-03T10:00:00+00:00 | another message`,
+        ].join('\n')
+      );
+
+      expect(result.hasAuthorField).toBe(false);
+      expect(result.commits).toHaveLength(3);
+      expect(result.commits[1].message).toBe('me@example.com|odd message');
+    });
+
+    it('accepts an empty message in a 4-field file', async () => {
+      const result = await parse(`${SHA('a')} | 2024-01-01T10:00:00+00:00 | a@example.com |`);
+
+      expect(result.hasAuthorField).toBe(true);
+      expect(result.commits[0].message).toBe('');
+    });
   });
 
   it('throws on non-existent file', async () => {

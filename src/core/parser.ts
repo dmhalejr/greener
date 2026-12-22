@@ -1,94 +1,73 @@
 import { promises as fs } from 'fs';
 import { Commit, ParseResult } from '../types';
 
-const COMMIT_LINE_3FIELD = /^[0-9a-f]{40}\s*\|/i;
+const COMMIT_LINE = /^[0-9a-f]{40}\s*\|/i;
 const SHA_REGEX = /^[0-9a-f]{40}$/i;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The author field as git emits it for %ae: empty, or a whitespace-free token containing "@".
+// Deliberately looser than a "real" email check so addresses like root@localhost count.
+const AUTHOR_FIELD_REGEX = /^(\S*@\S*)?$/;
 
-function detectFieldCount(parts: string[]): 3 | 4 | null {
-  if (parts.length < 3) return null;
+interface CandidateLine {
+  lineNumber: number;
+  parts: string[];
+}
 
-  const [sha, date, third] = parts;
+function looksLikeAuthorLine(parts: string[]): boolean {
+  return parts.length >= 4 && AUTHOR_FIELD_REGEX.test(parts[2]);
+}
 
-  if (!SHA_REGEX.test(sha.trim())) return null;
-  if (!ISO_DATE_REGEX.test(date.trim())) return null;
-
-  return EMAIL_REGEX.test(third.trim()) && parts.length >= 4 ? 4 : 3;
+// The file is 4-field (sha | date | author | message) when most of its commit lines look that
+// way. Deciding from the whole file rather than the first line means one odd author value or
+// one truncated line cannot flip the format and push author emails into commit messages.
+function hasAuthorColumn(candidates: CandidateLine[]): boolean {
+  const authorLines = candidates.filter((c) => looksLikeAuthorLine(c.parts)).length;
+  return authorLines > 0 && authorLines * 2 >= candidates.length;
 }
 
 export async function parseCommitsFile(filePath: string): Promise<ParseResult> {
   const data = await fs.readFile(filePath, 'utf8');
   const lines = data.trim().split('\n');
-  const commits: Commit[] = [];
-  const errors: string[] = [];
-  let skippedLines = 0;
-  let hasAuthorField = false;
-  let detectedFormat: 3 | 4 | null = null;
+  const candidates: CandidateLine[] = [];
 
   for (const [i, rawLine] of lines.entries()) {
     const line = rawLine.trim();
-    if (!line) {
-      skippedLines++;
+    if (!COMMIT_LINE.test(line)) continue;
+    candidates.push({ lineNumber: i + 1, parts: line.split('|').map((v) => v.trim()) });
+  }
+
+  const hasAuthorField = hasAuthorColumn(candidates);
+  const headerFields = hasAuthorField ? 3 : 2;
+  const commits: Commit[] = [];
+  const errors: string[] = [];
+
+  for (const { lineNumber, parts } of candidates) {
+    if (parts.length < headerFields + 1) {
+      errors.push(
+        `Line ${lineNumber}: expected at least ${headerFields + 1} pipe-separated fields`
+      );
       continue;
     }
 
-    if (!COMMIT_LINE_3FIELD.test(line)) {
-      skippedLines++;
+    const [sha, date] = parts;
+    if (!SHA_REGEX.test(sha)) {
+      errors.push(`Line ${lineNumber}: invalid SHA "${sha}"`);
+      continue;
+    }
+    if (!ISO_DATE_REGEX.test(date)) {
+      errors.push(`Line ${lineNumber}: invalid date "${date}"`);
       continue;
     }
 
-    const parts = line.split('|').map((v) => v.trim());
-
-    if (detectedFormat === null) {
-      detectedFormat = detectFieldCount(parts);
-      hasAuthorField = detectedFormat === 4;
-    }
-
-    if (detectedFormat === 4) {
-      if (parts.length < 4) {
-        errors.push(`Line ${i + 1}: expected at least 4 pipe-separated fields`);
-        continue;
-      }
-
-      const [sha, date, author, ...messageParts] = parts;
-      const message = messageParts.join('|').trim();
-
-      if (!SHA_REGEX.test(sha)) {
-        errors.push(`Line ${i + 1}: invalid SHA "${sha}"`);
-        continue;
-      }
-      if (!ISO_DATE_REGEX.test(date)) {
-        errors.push(`Line ${i + 1}: invalid date "${date}"`);
-        continue;
-      }
-
-      commits.push({ sha, date, author, message });
-    } else {
-      if (parts.length < 3) {
-        errors.push(`Line ${i + 1}: expected at least 3 pipe-separated fields`);
-        continue;
-      }
-
-      const [sha, date, ...messageParts] = parts;
-      const message = messageParts.join('|').trim();
-
-      if (!SHA_REGEX.test(sha)) {
-        errors.push(`Line ${i + 1}: invalid SHA "${sha}"`);
-        continue;
-      }
-      if (!ISO_DATE_REGEX.test(date)) {
-        errors.push(`Line ${i + 1}: invalid date "${date}"`);
-        continue;
-      }
-
-      commits.push({ sha, date, message });
-    }
+    const message = parts.slice(headerFields).join('|').trim();
+    commits.push(
+      hasAuthorField ? { sha, date, author: parts[2], message } : { sha, date, message }
+    );
   }
 
   return {
     commits,
-    skippedLines,
+    skippedLines: lines.length - candidates.length,
     totalLines: lines.length,
     errors,
     hasAuthorField,

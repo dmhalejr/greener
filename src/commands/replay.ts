@@ -64,6 +64,16 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
     commits = filterByAuthor(commits, options.author);
   }
 
+  for (const [flag, value] of [
+    ['--since', options.since],
+    ['--until', options.until],
+  ] as const) {
+    if (value && Number.isNaN(new Date(value).getTime())) {
+      error(`Invalid ${flag} date: "${value}". Use YYYY-MM-DD or an ISO 8601 timestamp.`);
+      process.exit(1);
+    }
+  }
+
   if (options.since || options.until) {
     commits = filterByDateRange(commits, options.since, options.until);
   }
@@ -103,7 +113,13 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   }
 
   // 8. Build summary
-  const targetBranch = await getCurrentBranch();
+  let targetBranch: string;
+  try {
+    targetBranch = await getCurrentBranch();
+  } catch (e) {
+    error(`Cannot determine the target branch: ${(e as Error).message}`);
+    process.exit(1);
+  }
   const backupName = `backup-before-greener-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
   const summary = {
@@ -142,7 +158,7 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
 
   // 12. Replay commits
   if (options.batch) {
-    await replayBatch(commits);
+    await replayBatch(commits, targetBranch, existingCount > 0);
   } else {
     await replaySequential(commits);
   }
@@ -189,13 +205,16 @@ async function replaySequential(commits: Commit[]): Promise<void> {
   }
 }
 
-async function replayBatch(commits: Commit[]): Promise<void> {
+async function replayBatch(
+  commits: Commit[],
+  branch: string,
+  appendToBranch: boolean
+): Promise<void> {
   info(`Using batch mode (git fast-import) for ${commits.length} commits...`);
 
   const userName = await getGitUserName();
   const userEmail = await getGitUserEmail();
-  const branch = await getCurrentBranch();
 
-  const stream = generateFastImportStream(commits, userName, userEmail, branch);
+  const stream = generateFastImportStream(commits, userName, userEmail, branch, appendToBranch);
   await runFastImport(stream);
 }

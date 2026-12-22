@@ -11,6 +11,7 @@ import {
   extractLog,
   getGitUserName,
   getGitUserEmail,
+  gitExec,
 } from '../../src/core/git';
 import { createTempGitRepo, createTempRepoWithCommits, TempRepo } from '../helpers/git-test-utils';
 
@@ -56,6 +57,18 @@ describe('git operations', () => {
       repo = await createTempRepoWithCommits(1);
       const branch = await getCurrentBranch(repo.path);
       expect(['main', 'master']).toContain(branch);
+    });
+
+    it('works on a branch with no commits yet', async () => {
+      repo = await createTempGitRepo();
+      const branch = await getCurrentBranch(repo.path);
+      expect(['main', 'master']).toContain(branch);
+    });
+
+    it('throws on a detached HEAD', async () => {
+      repo = await createTempRepoWithCommits(1);
+      await gitExec(['checkout', '--detach'], { cwd: repo.path });
+      await expect(getCurrentBranch(repo.path)).rejects.toThrow('detached');
     });
   });
 
