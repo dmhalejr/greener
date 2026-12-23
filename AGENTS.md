@@ -64,12 +64,15 @@ Dates use an anchored ISO 8601 regex. See security notes below before loosening 
 
 ## Security-Sensitive Areas
 
-| Location                                | What to protect                                                                      |
-| --------------------------------------- | ------------------------------------------------------------------------------------ |
-| `src/core/git.ts` → `extractLog()`      | Branch validation — `startsWith('-')` check prevents git flag injection              |
-| `src/core/parser.ts` → `ISO_DATE_REGEX` | Regex must stay anchored at both ends — guards against trailing garbage reaching git |
-| `.github/workflows/ci.yml`              | `npm audit --omit=dev --audit-level=high` step must not be removed                   |
-| `package.json` → `overrides.vite`       | Pins patched vite; remove only after confirming vitest pulls in a clean version      |
+| Location                                     | What to protect                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `src/core/git.ts` → `extractLog()`           | Branch validation — `startsWith('-')` check prevents git flag injection              |
+| `src/core/git.ts` → `extractLog()`           | `--no-show-signature` and `--end-of-options` — the source repo's config is untrusted |
+| `src/ui/format.ts` → `sanitizeForTerminal()` | Commit subjects and commits-file fields go through it before being printed           |
+| `src/core/parser.ts` → `ISO_DATE_REGEX`      | Regex must stay anchored at both ends — guards against trailing garbage reaching git |
+| `.github/workflows/ci.yml`                   | `npm audit --omit=dev --audit-level=high` step must not be removed                   |
+| `.github/workflows/*.yml`                    | Actions stay pinned to commit SHAs; `ci.yml` keeps `permissions: contents: read`     |
+| `package.json` → `overrides.vite`            | Pins patched vite; remove only after confirming vitest pulls in a clean version      |
 
 Do not remove or relax these controls without reading `.agents/context.md` for the full rationale.
 

@@ -175,7 +175,7 @@ git-greener replay commits.txt --execute --author you@company.com --since 2024-0
 git-greener replay commits.txt --author you@company.com --since 2024-01-01
 ```
 
-**Doing it properly:** (1) Run `replay` **without** `--execute` first and check the summary. (2) Use a clean repo (no uncommitted changes). (3) Use `--author` if the commits file has multiple authors and you only want yours. (4) Use `--redact` if you need to avoid exposing original message content. (5) Use `--batch` only when you have a very large number of commits and dry-run or normal replay is slow.
+**Doing it properly:** (1) Run `replay` **without** `--execute` first and check the summary. (2) Use a clean repo (no staged or modified tracked files; untracked files such as `commits.txt` are fine, and should never be committed). (3) Use `--author` if the commits file has multiple authors and you only want yours. (4) Use `--redact` if you need to avoid exposing original message content. (5) Use `--batch` only when you have a very large number of commits and dry-run or normal replay is slow.
 
 ---
 
@@ -217,7 +217,7 @@ A 3-field format (`sha | date | subject`) is also supported for backward compati
 - **Dry-run by default** -- You must explicitly pass `--execute` to make changes.
 - **Interactive confirmation** -- Shows a summary and asks for confirmation before executing.
 - **Automatic backup** -- Creates a `backup-before-greener-*` branch before any replay.
-- **Dirty repo detection** -- Refuses to run if you have uncommitted changes.
+- **Dirty repo detection** -- Refuses to run if tracked files have staged or unstaged changes. Untracked files are ignored.
 - **No shell injection** -- All git operations use `execFile`, never shell execution.
 - **Commit bodies stripped** -- Only subject lines are extracted, never full commit bodies.
 - **Redact mode** -- `--redact` replaces all messages with generic text for extra privacy.
@@ -229,7 +229,7 @@ A 3-field format (`sha | date | subject`) is also supported for backward compati
 - **Dry-run first** — Always run `replay` without `--execute` and check the commit count and date range before applying.
 - **Export only what you need** — On the source machine, filter by `--author` and optionally `--since` / `--until` so the commits file contains only your commits in the desired window.
 - **Use a dedicated repo** — Replay into a new or empty repo (e.g. `github.com/you/greener-history`), not into an existing project with real code.
-- **Clean working tree** — Replay refuses to run with uncommitted changes; commit or stash first.
+- **Clean working tree** — Replay refuses to run with changes to tracked files; commit or stash those first. Do not commit the commits file itself: it holds the original subjects and author emails.
 - **Redact when unsure** — If employer or client policy is unclear, use `--redact` so only dates (and optionally author) are preserved, not message text.
 - **One commits file per “greener” repo** — You can merge multiple source repos into one file with `extract repo1 repo2 ... --out commits.txt`, then replay once into a single target repo.
 

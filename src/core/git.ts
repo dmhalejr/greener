@@ -41,7 +41,10 @@ export async function isGitRepo(cwd?: string): Promise<boolean> {
 }
 
 export async function hasUncommittedChanges(cwd?: string): Promise<boolean> {
-  const output = await gitExec(['status', '--porcelain'], { cwd });
+  // Untracked files are ignored on purpose: empty commits cannot touch them, and counting them
+  // told users to "commit or stash" the commits file itself (private subjects and emails) into
+  // a repo they are about to push.
+  const output = await gitExec(['status', '--porcelain', '--untracked-files=no'], { cwd });
   return output.trim().length > 0;
 }
 
@@ -85,11 +88,14 @@ export async function extractLog(
   if (branches.startsWith('-')) {
     throw new Error(`Invalid branch/ref value: "${branches}"`);
   }
-  const args = ['log', '--pretty=format:%H | %aI | %ae | %s'];
+  // --no-show-signature: the source repo's own config is untrusted. With log.showSignature set,
+  // git log runs whatever gpg.program names for every signed commit.
+  const args = ['log', '--no-show-signature', '--pretty=format:%H | %aI | %ae | %s'];
   if (options.author) args.push('--author', options.author);
   if (options.since) args.push('--since', options.since);
   if (options.until) args.push('--until', options.until);
-  args.push(branches);
+  // --end-of-options backs up the leading-dash check above: nothing after it is read as a flag.
+  args.push('--end-of-options', branches);
   return gitExec(args, { cwd });
 }
 

@@ -1,4 +1,4 @@
-import { writeFile } from 'fs/promises';
+import { chmod, writeFile } from 'fs/promises';
 import { ExtractOptions } from '../types';
 import { extractLog, isGitRepo } from '../core/git';
 import { sortChronologically } from '../core/parser';
@@ -60,7 +60,10 @@ export async function handleExtract(repos: string[], options: ExtractOptions): P
 
   if (options.out) {
     const outPath = resolvePath(options.out);
-    await writeFile(outPath, formatted + '\n', 'utf8');
+    // Owner-only: the file holds private commit subjects and author emails. `mode` applies only
+    // when the file is created, so chmod covers overwriting an existing one.
+    await writeFile(outPath, formatted + '\n', { encoding: 'utf8', mode: 0o600 });
+    await chmod(outPath, 0o600);
     success(`Extracted ${sorted.length} commits to ${outPath}`);
   } else {
     process.stdout.write(formatted + '\n');

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { writeFile } from 'fs/promises';
+import { execFileSync } from 'child_process';
+import { chmod, readFile, writeFile } from 'fs/promises';
 import { join } from 'path';
 import {
   isGitRepo,
@@ -45,9 +46,26 @@ describe('git operations', () => {
       expect(await hasUncommittedChanges(repo.path)).toBe(false);
     });
 
-    it('returns true when there are untracked files', async () => {
+    it('ignores untracked files such as the commits file', async () => {
+      repo = await createTempRepoWithCommits(1);
+      await writeFile(join(repo.path, 'commits.txt'), 'content');
+      expect(await hasUncommittedChanges(repo.path)).toBe(false);
+    });
+
+    it('returns true when there are staged changes', async () => {
       repo = await createTempRepoWithCommits(1);
       await writeFile(join(repo.path, 'newfile.txt'), 'content');
+      await gitExec(['add', 'newfile.txt'], { cwd: repo.path });
+      expect(await hasUncommittedChanges(repo.path)).toBe(true);
+    });
+
+    it('returns true when a tracked file is modified', async () => {
+      repo = await createTempRepoWithCommits(1);
+      const file = join(repo.path, 'tracked.txt');
+      await writeFile(file, 'one');
+      await gitExec(['add', 'tracked.txt'], { cwd: repo.path });
+      await gitExec(['commit', '-m', 'add file'], { cwd: repo.path });
+      await writeFile(file, 'two');
       expect(await hasUncommittedChanges(repo.path)).toBe(true);
     });
   });
@@ -130,6 +148,46 @@ describe('git operations', () => {
       await expect(
         extractLog(repo.path, { branches: '--config=core.hooksPath=/tmp/evil' })
       ).rejects.toThrow('Invalid branch/ref value');
+    });
+  });
+
+  describe('extractLog against a hostile source repo', () => {
+    // The marker program is a shell script, so this abuse case runs on POSIX only.
+    it.skipIf(process.platform === 'win32')(
+      'does not run gpg.program from the source repo config',
+      async () => {
+        repo = await createTempRepoWithCommits(1);
+        const marker = join(repo.path, 'executed');
+        const program = join(repo.path, 'fake-gpg.sh');
+        await writeFile(program, `#!/bin/sh\necho ran > "${marker}"\n`);
+        await chmod(program, 0o755);
+
+        // A commit carrying a signature header, which is what makes git call gpg.program.
+        const tree = (await gitExec(['rev-parse', 'HEAD^{tree}'], { cwd: repo.path })).trim();
+        const person = 'Test User <test@example.com> 1700000000 +0000';
+        const raw =
+          `tree ${tree}\nauthor ${person}\ncommitter ${person}\n` +
+          'gpgsig -----BEGIN PGP SIGNATURE-----\n \n fake\n -----END PGP SIGNATURE-----\n' +
+          '\nsigned\n';
+        const sha = execFileSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], {
+          cwd: repo.path,
+          input: raw,
+          encoding: 'utf8',
+        }).trim();
+
+        await gitExec(['config', 'log.showSignature', 'true'], { cwd: repo.path });
+        await gitExec(['config', 'gpg.program', program], { cwd: repo.path });
+
+        const output = await extractLog(repo.path, { branches: sha });
+        expect(output).toContain(`${sha} | `);
+        await expect(readFile(marker, 'utf8')).rejects.toThrow();
+      }
+    );
+
+    it('treats a ref value as a revision, never as an option', async () => {
+      repo = await createTempRepoWithCommits(2);
+      const output = await extractLog(repo.path, { branches: 'HEAD~1' });
+      expect(output.trim().split('\n')).toHaveLength(1);
     });
   });
 

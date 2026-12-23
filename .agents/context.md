@@ -75,6 +75,34 @@ override and potentially execute attacker-controlled git hooks.
 interpret a leading-dash value as a flag. The `startsWith('-')` check in `extractLog()` closes
 this vector. It is intentional. Do not remove or weaken it.
 
+### `--no-show-signature` and `--end-of-options` in `extractLog()`
+
+`git log` reads the source repo's own `.git/config`, and that repo may have been handed to the
+user by someone else (a tarball, a shared volume). With `log.showSignature=true`, git runs
+whatever `gpg.program` names for every signed commit, even under a custom `--pretty` format.
+`--no-show-signature` turns that off. `--end-of-options` sits before the ref so nothing after it
+can be read as a flag, as a second layer behind the leading-dash check. Keep both.
+
+### Untracked files do not block replay
+
+`hasUncommittedChanges()` runs `git status --porcelain --untracked-files=no`. Replay only creates
+empty commits, so untracked files are never at risk. Counting them made replay tell users to
+"commit or stash" the commits file sitting in the target repo, which would publish the private
+subjects and author emails the tool exists to keep out. Staged changes still block, because
+sequential mode's `git commit --allow-empty` would sweep them into the first replayed commit.
+
+### Terminal output is sanitized
+
+Commit subjects and commits-file fields are written by other people. `sanitizeForTerminal()` in
+`src/ui/format.ts` strips Unicode control characters (`\p{Cc}`) before anything from those
+sources is printed, so an escape sequence cannot recolor, retitle or rewrite the terminal. It is
+display-only; the replayed commit message is not altered.
+
+### Commits file is written `0600`
+
+`extract --out` creates the file owner-only and `chmod`s it afterwards, because `writeFile`'s
+`mode` applies only when the file is created. No effect on Windows.
+
 ### ISO date regex must stay anchored at both ends
 
 `/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/`

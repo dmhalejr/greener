@@ -19,7 +19,15 @@ import {
 } from '../core/git';
 import { runFastImport, generateFastImportStream } from '../core/fast-import';
 import { resolvePath } from '../utils';
-import { info, success, error, warn, progress, dryRunBanner } from '../ui/format';
+import {
+  info,
+  success,
+  error,
+  warn,
+  progress,
+  dryRunBanner,
+  sanitizeForTerminal,
+} from '../ui/format';
 import { showSummaryAndConfirm } from '../ui/confirm';
 
 export async function handleReplay(file: string, options: ReplayOptions): Promise<void> {
@@ -37,7 +45,7 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   if (result.errors.length > 0) {
     warn(`Parse warnings:`);
     for (const e of result.errors.slice(0, 5)) {
-      console.log(`  ${e}`);
+      console.log(`  ${sanitizeForTerminal(e)}`);
     }
     if (result.errors.length > 5) {
       console.log(`  ... and ${result.errors.length - 5} more`);
@@ -192,7 +200,7 @@ function showDryRunSummary(
 
   console.log('  Preview (first 5):');
   for (const c of commits.slice(0, 5)) {
-    console.log(`    ${c.date}  ${c.message.slice(0, 60)}`);
+    console.log(`    ${c.date}  ${sanitizeForTerminal(c.message).slice(0, 60)}`);
   }
   if (commits.length > 5) {
     console.log(`    ... and ${commits.length - 5} more`);

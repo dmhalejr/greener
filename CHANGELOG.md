@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Status lines (`info`, `done`, `warn`) now go to stderr, so `extract <repo> > commits.txt` writes only commit lines
 - Commit file format (3-field vs 4-field) is now detected from the whole file instead of the first line
 
+### Security
+
+- `extract` no longer runs the program named by `gpg.program` in the source repository's config when `log.showSignature` is set there; it now passes `--no-show-signature` and `--end-of-options` to `git log`
+- `replay` ignores untracked files when checking for uncommitted changes, so it no longer tells you to commit the commits file (private subjects and author emails) into the target repo
+- Control characters (terminal escape sequences) are stripped from commit messages and parse warnings before they are printed
+- `extract --out` writes the commits file with owner-only permissions (`0600`)
+- CI runs with a read-only token and GitHub Actions are pinned to commit SHAs
+
 ### Fixed
 
 - `replay` no longer crashes in a repository with no commits yet
