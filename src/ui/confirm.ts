@@ -2,6 +2,7 @@ import confirm from '@inquirer/confirm';
 import pc from 'picocolors';
 import { ReplaySummary } from '../types';
 import { formatDateRange } from '../utils';
+import { sanitizeForTerminal } from './format';
 
 export async function showSummaryAndConfirm(summary: ReplaySummary): Promise<boolean> {
   console.log('');
@@ -18,7 +19,9 @@ export async function showSummaryAndConfirm(summary: ReplaySummary): Promise<boo
     `  Spanning:           ${pc.cyan(formatDateRange(summary.dateRange.earliest, summary.dateRange.latest))}`
   );
   console.log(`  Target branch:      ${pc.cyan(summary.targetBranch)}`);
-  console.log(`  Backup branch:      ${pc.cyan(summary.backupBranch)}`);
+  if (summary.backupBranch) {
+    console.log(`  Backup branch:      ${pc.cyan(summary.backupBranch)}`);
+  }
   console.log('');
 
   const first = summary.sampleCommits.slice(0, 3);
@@ -27,7 +30,7 @@ export async function showSummaryAndConfirm(summary: ReplaySummary): Promise<boo
   if (first.length > 0) {
     console.log(pc.dim('  First commits (oldest):'));
     for (const c of first) {
-      console.log(pc.dim(`    ${c.date}  ${c.message.slice(0, 60)}`));
+      console.log(pc.dim(`    ${c.date}  ${sanitizeForTerminal(c.message).slice(0, 60)}`));
     }
   }
 
@@ -38,7 +41,7 @@ export async function showSummaryAndConfirm(summary: ReplaySummary): Promise<boo
   if (last.length > 0 && summary.filteredCommits > 3) {
     console.log(pc.dim('  Last commits (newest):'));
     for (const c of last) {
-      console.log(pc.dim(`    ${c.date}  ${c.message.slice(0, 60)}`));
+      console.log(pc.dim(`    ${c.date}  ${sanitizeForTerminal(c.message).slice(0, 60)}`));
     }
   }
 

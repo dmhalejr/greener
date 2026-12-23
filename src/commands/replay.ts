@@ -11,6 +11,7 @@ import {
   hasUncommittedChanges,
   getCurrentBranch,
   createBackupBranch,
+  backupBranchName,
   getCommitCount,
   createEmptyCommit,
   getGitUserName,
@@ -18,7 +19,15 @@ import {
 } from '../core/git';
 import { runFastImport, generateFastImportStream } from '../core/fast-import';
 import { resolvePath } from '../utils';
-import { info, success, error, warn, progress, dryRunBanner } from '../ui/format';
+import {
+  info,
+  success,
+  error,
+  warn,
+  progress,
+  dryRunBanner,
+  sanitizeForTerminal,
+} from '../ui/format';
 import { showSummaryAndConfirm } from '../ui/confirm';
 
 export async function handleReplay(file: string, options: ReplayOptions): Promise<void> {
@@ -36,7 +45,7 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   if (result.errors.length > 0) {
     warn(`Parse warnings:`);
     for (const e of result.errors.slice(0, 5)) {
-      console.log(`  ${e}`);
+      console.log(`  ${sanitizeForTerminal(e)}`);
     }
     if (result.errors.length > 5) {
       console.log(`  ... and ${result.errors.length - 5} more`);
@@ -62,6 +71,16 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
       process.exit(1);
     }
     commits = filterByAuthor(commits, options.author);
+  }
+
+  for (const [flag, value] of [
+    ['--since', options.since],
+    ['--until', options.until],
+  ] as const) {
+    if (value && Number.isNaN(new Date(value).getTime())) {
+      error(`Invalid ${flag} date: "${value}". Use YYYY-MM-DD or an ISO 8601 timestamp.`);
+      process.exit(1);
+    }
   }
 
   if (options.since || options.until) {
@@ -103,8 +122,15 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   }
 
   // 8. Build summary
-  const targetBranch = await getCurrentBranch();
-  const backupName = `backup-before-greener-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  let targetBranch: string;
+  try {
+    targetBranch = await getCurrentBranch();
+  } catch (e) {
+    error(`Cannot determine the target branch: ${(e as Error).message}`);
+    process.exit(1);
+  }
+  // Only a repo with commits gets a backup; name it once so the summary shows the real name.
+  const backupName = existingCount > 0 ? backupBranchName() : undefined;
 
   const summary = {
     totalCommits: totalBeforeFilter,
@@ -135,14 +161,14 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
   }
 
   // 11. Create backup branch
-  if (existingCount > 0) {
-    const backup = await createBackupBranch();
-    success(`Backup branch created: ${backup}`);
+  if (backupName) {
+    await createBackupBranch(undefined, backupName);
+    success(`Backup branch created: ${backupName}`);
   }
 
   // 12. Replay commits
   if (options.batch) {
-    await replayBatch(commits);
+    await replayBatch(commits, targetBranch, existingCount > 0);
   } else {
     await replaySequential(commits);
   }
@@ -174,7 +200,7 @@ function showDryRunSummary(
 
   console.log('  Preview (first 5):');
   for (const c of commits.slice(0, 5)) {
-    console.log(`    ${c.date}  ${c.message.slice(0, 60)}`);
+    console.log(`    ${c.date}  ${sanitizeForTerminal(c.message).slice(0, 60)}`);
   }
   if (commits.length > 5) {
     console.log(`    ... and ${commits.length - 5} more`);
@@ -189,13 +215,16 @@ async function replaySequential(commits: Commit[]): Promise<void> {
   }
 }
 
-async function replayBatch(commits: Commit[]): Promise<void> {
+async function replayBatch(
+  commits: Commit[],
+  branch: string,
+  appendToBranch: boolean
+): Promise<void> {
   info(`Using batch mode (git fast-import) for ${commits.length} commits...`);
 
   const userName = await getGitUserName();
   const userEmail = await getGitUserEmail();
-  const branch = await getCurrentBranch();
 
-  const stream = generateFastImportStream(commits, userName, userEmail, branch);
+  const stream = generateFastImportStream(commits, userName, userEmail, branch, appendToBranch);
   await runFastImport(stream);
 }

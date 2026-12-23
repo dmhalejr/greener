@@ -30,9 +30,29 @@ The commit file format has two variants:
 - 3-field: `sha | date | message` (extracted without `--author`)
 - 4-field: `sha | date | author | message` (required for `--author` filtering on replay)
 
-Rather than requiring users to declare the format or re-extract with a flag, the parser reads
-the first valid line and infers the format from it (`detectFieldCount()`). Once detected, the
-format is locked for the rest of the file. This keeps the CLI ergonomic for existing exports.
+Rather than requiring users to declare the format or re-extract with a flag, the parser infers
+the format from the whole file (`hasAuthorColumn()`): it is 4-field when at least half of the
+commit lines have four or more parts and a third field that is empty or a whitespace-free token
+containing `@`. Do not go back to deciding from the first line alone — an author like
+`root@localhost`, or one truncated line, then flips the file to 3-field and author emails end up
+inside replayed commit messages.
+
+### Why `git symbolic-ref` for the current branch?
+
+`git rev-parse --abbrev-ref HEAD` exits 128 on a branch with no commits (the normal state of a
+fresh target repo) and returns the literal `HEAD` when detached. `getCurrentBranch()` uses
+`git symbolic-ref --short HEAD`, which works on an unborn branch and fails on a detached HEAD;
+replay refuses to run when detached.
+
+### Why does the batch stream start with `from refs/heads/<branch>^0`?
+
+Only when the branch already has commits. Without it the imported chain has no parent and
+fast-import refuses to move the existing branch ("new tip ... does not contain ...").
+
+### Why do status lines go to stderr?
+
+`info`/`success`/`warn` write to stderr so `extract <repo> > commits.txt` contains only commit
+lines.
 
 ### Why does `--branches` default to `HEAD` rather than `--all`?
 
@@ -54,6 +74,34 @@ override and potentially execute attacker-controlled git hooks.
 `execFile` already prevents shell injection (no shell is spawned), but git itself would still
 interpret a leading-dash value as a flag. The `startsWith('-')` check in `extractLog()` closes
 this vector. It is intentional. Do not remove or weaken it.
+
+### `--no-show-signature` and `--end-of-options` in `extractLog()`
+
+`git log` reads the source repo's own `.git/config`, and that repo may have been handed to the
+user by someone else (a tarball, a shared volume). With `log.showSignature=true`, git runs
+whatever `gpg.program` names for every signed commit, even under a custom `--pretty` format.
+`--no-show-signature` turns that off. `--end-of-options` sits before the ref so nothing after it
+can be read as a flag, as a second layer behind the leading-dash check. Keep both.
+
+### Untracked files do not block replay
+
+`hasUncommittedChanges()` runs `git status --porcelain --untracked-files=no`. Replay only creates
+empty commits, so untracked files are never at risk. Counting them made replay tell users to
+"commit or stash" the commits file sitting in the target repo, which would publish the private
+subjects and author emails the tool exists to keep out. Staged changes still block, because
+sequential mode's `git commit --allow-empty` would sweep them into the first replayed commit.
+
+### Terminal output is sanitized
+
+Commit subjects and commits-file fields are written by other people. `sanitizeForTerminal()` in
+`src/ui/format.ts` strips Unicode control characters (`\p{Cc}`) before anything from those
+sources is printed, so an escape sequence cannot recolor, retitle or rewrite the terminal. It is
+display-only; the replayed commit message is not altered.
+
+### Commits file is written `0600`
+
+`extract --out` creates the file owner-only and `chmod`s it afterwards, because `writeFile`'s
+`mode` applies only when the file is created. No effect on Windows.
 
 ### ISO date regex must stay anchored at both ends
 

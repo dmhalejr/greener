@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** require Node.js 26 (current LTS). Node 20 and 22 are no longer supported or tested; CI, `engines`, `.nvmrc` and `@types/node` all target 26
+- Status lines (`info`, `done`, `warn`) now go to stderr, so `extract <repo> > commits.txt` writes only commit lines
+- Commit file format (3-field vs 4-field) is now detected from the whole file instead of the first line
+
+### Security
+
+- `extract` no longer runs the program named by `gpg.program` in the source repository's config when `log.showSignature` is set there; it now passes `--no-show-signature` and `--end-of-options` to `git log`
+- `replay` ignores untracked files when checking for uncommitted changes, so it no longer tells you to commit the commits file (private subjects and author emails) into the target repo
+- Control characters (terminal escape sequences) are stripped from commit messages and parse warnings before they are printed
+- `extract --out` writes the commits file with owner-only permissions (`0600`)
+- CI runs with a read-only token and GitHub Actions are pinned to commit SHAs
+
+### Fixed
+
+- `replay` no longer crashes in a repository with no commits yet
+- `replay --batch` now works on a branch that already has commits
+- `replay` refuses to run on a detached HEAD instead of creating a branch named `HEAD`
+- Author values such as `root@localhost` no longer cause author emails to be written into replayed commit messages
+- Commits with an empty message no longer abort a sequential replay midway
+- An unparseable `--since` / `--until` on `replay` is now an error instead of being silently ignored
+- `--version` now reports the version from `package.json` (it was stuck at 0.1.0)
+- Failures print a single `error` line and exit 1 instead of an unhandled-rejection stack trace
+- The backup branch named in the replay confirmation is now the one actually created, and is omitted when no backup is made
+- Dates that match the ISO shape but are not real dates (e.g. month 13) are rejected by the parser
+- `~user/path` is no longer expanded as if it were `~/path`
+
 ## [0.1.2] - 2026-12-04
 
 ### Changed
