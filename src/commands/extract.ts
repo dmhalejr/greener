@@ -1,9 +1,29 @@
 import { chmod, writeFile } from 'fs/promises';
-import { ExtractOptions } from '../types';
+import { Commit, ExtractOptions } from '../types';
 import { extractLog, isGitRepo } from '../core/git';
 import { sortChronologically } from '../core/parser';
 import { resolvePath } from '../utils';
 import { info, success, error, warn } from '../ui/format';
+
+// One `git log` line: sha | date | Name <email> | subject. The author is matched up to its
+// closing "<email>" rather than by splitting on "|", because an author name may contain a pipe.
+const LOG_LINE = /^([0-9a-f]{40}) \| (\S+) \| (.*?<[^<>]*>) \| ?(.*)$/i;
+
+function parseLogLine(line: string): Commit {
+  const match = LOG_LINE.exec(line);
+  if (match) {
+    // A pipe left in the author would shift the fields when the file is parsed for replay.
+    const author = match[3].replace(/\|/g, ' ').trim();
+    return { sha: match[1], date: match[2], author, message: match[4].trim() };
+  }
+  const parts = line.split('|').map((v) => v.trim());
+  return {
+    sha: parts[0],
+    date: parts[1],
+    author: parts[2],
+    message: parts.slice(3).join('|').trim(),
+  };
+}
 
 export async function handleExtract(repos: string[], options: ExtractOptions): Promise<void> {
   if (repos.length === 0) {
@@ -41,15 +61,19 @@ export async function handleExtract(repos: string[], options: ExtractOptions): P
   }
 
   // Parse lines into commits for sorting across multiple repos
-  const commits = allLines.map((line) => {
-    const parts = line.split('|').map((v) => v.trim());
-    return {
-      sha: parts[0],
-      date: parts[1],
-      author: parts[2],
-      message: parts.slice(3).join('|').trim(),
-    };
-  });
+  const parsed = allLines.map(parseLogLine);
+
+  // The same commit can arrive more than once: a repo listed twice, or two clones or forks that
+  // share history. Replaying it twice would double-count that day on the contribution graph.
+  const bySha = new Map<string, Commit>();
+  for (const commit of parsed) {
+    if (!bySha.has(commit.sha)) bySha.set(commit.sha, commit);
+  }
+  const commits = [...bySha.values()];
+  const duplicates = parsed.length - commits.length;
+  if (duplicates > 0) {
+    info(`Skipped ${duplicates} duplicate ${duplicates === 1 ? 'commit' : 'commits'} (same SHA).`);
+  }
 
   // Sort newest-first for output (matches git log default)
   const sorted = sortChronologically(commits).reverse();

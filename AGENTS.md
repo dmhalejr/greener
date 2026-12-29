@@ -8,7 +8,7 @@ case: migrating a GitHub contribution graph to a new account without pushing pri
 
 Two subcommands:
 
-- `extract <repos...>` — runs `git log` on each repo, writes `sha | date | author | message` lines
+- `extract <repos...>` — runs `git log` on each repo, writes `sha | date | Name <email> | message` lines
 - `replay <file>` — reads that file and creates empty commits; `--batch` uses `git fast-import`
 
 ## Build & Test

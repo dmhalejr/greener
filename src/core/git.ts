@@ -90,7 +90,7 @@ export async function extractLog(
   }
   // --no-show-signature: the source repo's own config is untrusted. With log.showSignature set,
   // git log runs whatever gpg.program names for every signed commit.
-  const args = ['log', '--no-show-signature', '--pretty=format:%H | %aI | %ae | %s'];
+  const args = ['log', '--no-show-signature', '--pretty=format:%H | %aI | %an <%ae> | %s'];
   if (options.author) args.push('--author', options.author);
   if (options.since) args.push('--since', options.since);
   if (options.until) args.push('--until', options.until);

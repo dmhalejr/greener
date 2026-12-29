@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Breaking:** require Node.js 26 (current LTS). Node 20 and 22 are no longer supported or tested; CI, `engines`, `.nvmrc` and `@types/node` all target 26
 - Status lines (`info`, `done`, `warn`) now go to stderr, so `extract <repo> > commits.txt` writes only commit lines
 - Commit file format (3-field vs 4-field) is now detected from the whole file instead of the first line
+- `extract` writes the author as `Name <email>` instead of the email alone, so `replay --author` matches names as well as emails. Files with a bare email still parse
 
 ### Security
 
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `extract` writes a commit once when it appears in more than one source repo (the same repo listed twice, or clones and forks that share history) instead of once per repo
 - `replay` no longer crashes in a repository with no commits yet
 - `replay --batch` now works on a branch that already has commits
 - `replay` refuses to run on a detached HEAD instead of creating a branch named `HEAD`

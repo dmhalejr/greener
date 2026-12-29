@@ -10,9 +10,10 @@ function isValidDate(date: string): boolean {
   return ISO_DATE_REGEX.test(date) && !Number.isNaN(new Date(date).getTime());
 }
 
-// The author field as git emits it for %ae: empty, or a whitespace-free token containing "@".
-// Deliberately looser than a "real" email check so addresses like root@localhost count.
-const AUTHOR_FIELD_REGEX = /^(\S*@\S*)?$/;
+// The author field: empty, a bare email as git emits it for %ae (a whitespace-free token
+// containing "@"), or "Name <email>" as extract writes it. Deliberately looser than a "real"
+// email check so addresses like root@localhost count.
+const AUTHOR_FIELD_REGEX = /^(\S*@\S*|.*<[^<>]*>)?$/;
 
 interface CandidateLine {
   lineNumber: number;

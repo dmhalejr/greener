@@ -32,10 +32,26 @@ The commit file format has two variants:
 
 Rather than requiring users to declare the format or re-extract with a flag, the parser infers
 the format from the whole file (`hasAuthorColumn()`): it is 4-field when at least half of the
-commit lines have four or more parts and a third field that is empty or a whitespace-free token
-containing `@`. Do not go back to deciding from the first line alone — an author like
+commit lines have four or more parts and a third field that is empty, a whitespace-free token
+containing `@` (a bare email, as older versions wrote), or `Name <email>` (what `extract` writes
+now). Do not go back to deciding from the first line alone — an author like
 `root@localhost`, or one truncated line, then flips the file to 3-field and author emails end up
 inside replayed commit messages.
+
+### Why is the author field `Name <email>`?
+
+`git log --author` matches against the name and the email, so `extract --author "Jane Doe"` has
+always worked. The commits file used to keep only the email, so the same value on
+`replay --author` matched nothing. `extract` now writes `%an <%ae>` and `filterByAuthor()` does a
+case-insensitive substring match over the whole field. An author name may contain `|`; `extract`
+replaces it with a space (`parseLogLine()`), because the parser splits on `|` and a pipe there
+would shift the author's tail into the message.
+
+### Why does extract drop repeated SHAs?
+
+The same commit can reach `extract` more than once: a repo listed twice, or two clones or forks
+that share history. Replaying both copies would double-count that day on the contribution graph,
+so `handleExtract()` keeps the first line per SHA and reports how many it skipped.
 
 ### Why `git symbolic-ref` for the current branch?
 

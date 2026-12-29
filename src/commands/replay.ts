@@ -66,7 +66,7 @@ export async function handleReplay(file: string, options: ReplayOptions): Promis
       error(
         'Cannot filter by --author: commits file does not contain author data.\n' +
           '  Re-extract with: git-greener extract <repo> --out commits.txt\n' +
-          '  Or use: git log --pretty=format:"%H | %aI | %ae | %s" > commits.txt'
+          '  Or use: git log --pretty=format:"%H | %aI | %an <%ae> | %s" > commits.txt'
       );
       process.exit(1);
     }

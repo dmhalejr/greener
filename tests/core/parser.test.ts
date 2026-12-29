@@ -122,6 +122,22 @@ describe('parseCommitsFile', () => {
       expect(result.commits[1].message).toBe('second');
     });
 
+    it('reads "Name <email>" as the author field', async () => {
+      const result = await parse(
+        [
+          `${SHA('a')} | 2024-01-01T10:00:00+00:00 | Jane Doe <jane@work.com> | first | part`,
+          `${SHA('b')} | 2024-01-02T10:00:00+00:00 | Bob <> | no email`,
+        ].join('\n')
+      );
+
+      expect(result.hasAuthorField).toBe(true);
+      expect(result.commits[0].author).toBe('Jane Doe <jane@work.com>');
+      expect(result.commits[0].message).toBe('first|part');
+      expect(result.commits[1].author).toBe('Bob <>');
+      expect(filterByAuthor(result.commits, 'jane doe')).toHaveLength(1);
+      expect(filterByAuthor(result.commits, 'JANE@work.com')).toHaveLength(1);
+    });
+
     it('does not flip a 4-field file to 3-field because of one truncated line', async () => {
       const result = await parse(
         [
