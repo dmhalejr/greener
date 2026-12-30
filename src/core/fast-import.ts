@@ -10,7 +10,8 @@ export function generateFastImportStream(
   commits: Commit[],
   committerName: string,
   committerEmail: string,
-  branch: string = 'main'
+  branch: string = 'main',
+  appendToBranch: boolean = false
 ): string {
   const lines: string[] = [];
 
@@ -32,6 +33,9 @@ export function generateFastImportStream(
 
     if (i > 0) {
       lines.push(`from :${markNum - 1}`);
+    } else if (appendToBranch) {
+      // Without this the chain is rootless and fast-import refuses to move an existing branch.
+      lines.push(`from refs/heads/${branch}^0`);
     }
 
     lines.push('');

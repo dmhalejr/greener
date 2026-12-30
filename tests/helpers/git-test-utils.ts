@@ -19,11 +19,16 @@ export async function createTempGitRepo(): Promise<TempRepo> {
   };
 }
 
-export async function createTempRepoWithCommits(count: number): Promise<TempRepo> {
+// Empty commits with the same author, date, message and parent hash to the same SHA, so two
+// repos built with the same `label` share history. Pass distinct labels for unrelated repos.
+export async function createTempRepoWithCommits(
+  count: number,
+  label: string = 'commit'
+): Promise<TempRepo> {
   const repo = await createTempGitRepo();
   for (let i = 0; i < count; i++) {
     const date = new Date(2023, 0, i + 1, 12, 0, 0).toISOString();
-    await gitExec(['commit', '--allow-empty', '-m', `commit ${i + 1}`, '--date', date], {
+    await gitExec(['commit', '--allow-empty', '-m', `${label} ${i + 1}`, '--date', date], {
       cwd: repo.path,
       env: {
         GIT_AUTHOR_DATE: date,

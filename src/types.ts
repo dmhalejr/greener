@@ -29,7 +29,7 @@ export interface ReplaySummary {
   dateRange: { earliest: string; latest: string };
   sampleCommits: Commit[];
   targetBranch: string;
-  backupBranch: string;
+  backupBranch?: string;
 }
 
 export interface ParseResult {

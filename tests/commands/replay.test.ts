@@ -22,7 +22,7 @@ describe('replay command', () => {
       .map((c, i) => {
         const sha = `${'abcdef0123456789'.repeat(3).slice(0, 39)}${i}`;
         if (c.author) {
-          return `${sha} | ${c.date} | ${c.author} | ${c.message}`;
+          return `${sha} | ${c.date} | ${c.author} | ${c.message}`.trim();
         }
         return `${sha} | ${c.date} | ${c.message}`;
       })
@@ -30,10 +30,13 @@ describe('replay command', () => {
   }
 
   async function setupRepoAndCommitsFile(
-    commitData: { date: string; author?: string; message: string }[]
+    commitData: { date: string; author?: string; message: string }[],
+    options: { emptyRepo?: boolean } = {}
   ): Promise<string> {
     repo = await createTempGitRepo();
-    await gitExec(['commit', '--allow-empty', '-m', 'initial'], { cwd: repo.path });
+    if (!options.emptyRepo) {
+      await gitExec(['commit', '--allow-empty', '-m', 'initial'], { cwd: repo.path });
+    }
     process.chdir(repo.path);
 
     // Write commits file OUTSIDE the repo to avoid uncommitted changes detection
@@ -143,5 +146,141 @@ describe('replay command', () => {
 
     expect(await getCommitCount(repo.path)).toBe(2);
     consoleSpy.mockRestore();
+  });
+
+  describe('repo states and edge cases', () => {
+    const THREE = [
+      { date: '2024-01-01T10:00:00-06:00', message: 'first' },
+      { date: '2024-01-02T10:00:00-06:00', message: 'second' },
+      { date: '2024-01-03T10:00:00-06:00', message: 'third' },
+    ];
+    const run = { execute: true, redact: false, yes: true };
+
+    function silence() {
+      const spies = [
+        vi.spyOn(console, 'log').mockImplementation(() => {}),
+        vi.spyOn(console, 'error').mockImplementation(() => {}),
+      ];
+      return () => spies.forEach((s) => s.mockRestore());
+    }
+
+    async function subjects(): Promise<string[]> {
+      const log = await gitExec(['log', '--pretty=format:%s'], { cwd: repo.path });
+      return log.split('\n');
+    }
+
+    for (const batch of [false, true]) {
+      const mode = batch ? 'batch' : 'sequential';
+
+      it(`replays into a repo with no commits (${mode})`, async () => {
+        const commitsFile = await setupRepoAndCommitsFile(THREE, { emptyRepo: true });
+        const restore = silence();
+
+        await handleReplay(commitsFile, { ...run, batch });
+
+        restore();
+        expect(await subjects()).toEqual(['third', 'second', 'first']);
+        expect((await gitExec(['status', '--porcelain'], { cwd: repo.path })).trim()).toBe('');
+      });
+
+      it(`replays on top of existing commits (${mode})`, async () => {
+        const commitsFile = await setupRepoAndCommitsFile(THREE);
+        const restore = silence();
+
+        await handleReplay(commitsFile, { ...run, batch });
+
+        restore();
+        expect(await subjects()).toEqual(['third', 'second', 'first', 'initial']);
+      });
+
+      it(`replays a commit with an empty message (${mode})`, async () => {
+        const commitsFile = await setupRepoAndCommitsFile([
+          { date: '2024-01-01T10:00:00-06:00', author: 'a@example.com', message: 'first' },
+          { date: '2024-01-02T10:00:00-06:00', author: 'a@example.com', message: '' },
+          { date: '2024-01-03T10:00:00-06:00', author: 'a@example.com', message: 'third' },
+        ]);
+        const restore = silence();
+
+        await handleReplay(commitsFile, { ...run, batch });
+
+        restore();
+        expect(await subjects()).toEqual(['third', '', 'first', 'initial']);
+      });
+    }
+
+    async function backupBranches(): Promise<string[]> {
+      const out = await gitExec(['branch', '--list', 'backup-before-greener-*'], {
+        cwd: repo.path,
+      });
+      return out.split('\n').filter((l) => l.trim());
+    }
+
+    it('creates one backup branch pointing at the pre-replay tip', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE);
+      const tip = (await gitExec(['rev-parse', 'HEAD'], { cwd: repo.path })).trim();
+      const restore = silence();
+
+      await handleReplay(commitsFile, { ...run, batch: false });
+
+      restore();
+      const backups = await backupBranches();
+      expect(backups).toHaveLength(1);
+      const backupTip = await gitExec(['rev-parse', backups[0].trim()], { cwd: repo.path });
+      expect(backupTip.trim()).toBe(tip);
+    });
+
+    it('creates no backup branch in a repo with no commits', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE, { emptyRepo: true });
+      const restore = silence();
+
+      await handleReplay(commitsFile, { ...run, batch: false });
+
+      restore();
+      expect(await backupBranches()).toHaveLength(0);
+    });
+
+    it('keeps existing files intact after a batch replay', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE);
+      await writeFile(join(repo.path, 'README.md'), 'hello');
+      await gitExec(['add', 'README.md'], { cwd: repo.path });
+      await gitExec(['commit', '-m', 'add readme'], { cwd: repo.path });
+      const restore = silence();
+
+      await handleReplay(commitsFile, { ...run, batch: true });
+
+      restore();
+      expect((await gitExec(['status', '--porcelain'], { cwd: repo.path })).trim()).toBe('');
+      expect(await gitExec(['show', 'HEAD:README.md'], { cwd: repo.path })).toBe('hello');
+    });
+
+    async function expectExit(options: Parameters<typeof handleReplay>[1], commitsFile: string) {
+      const restore = silence();
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit');
+      });
+      const before = await getCommitCount(repo.path);
+
+      await expect(handleReplay(commitsFile, options)).rejects.toThrow('process.exit');
+
+      expect(await getCommitCount(repo.path)).toBe(before);
+      exitSpy.mockRestore();
+      restore();
+    }
+
+    it('rejects an unparseable --since instead of ignoring it', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE);
+      await expectExit({ ...run, batch: false, since: 'garbage' }, commitsFile);
+    });
+
+    it('rejects an unparseable --until instead of ignoring it', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE);
+      await expectExit({ ...run, batch: false, until: 'garbage' }, commitsFile);
+    });
+
+    it('refuses to replay on a detached HEAD', async () => {
+      const commitsFile = await setupRepoAndCommitsFile(THREE);
+      await gitExec(['checkout', '--detach'], { cwd: repo.path });
+      await expectExit({ ...run, batch: true }, commitsFile);
+    });
   });
 });

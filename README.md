@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/git-greener)](https://www.npmjs.com/package/git-greener)
 [![CI](https://github.com/dmhalejr/greener/actions/workflows/ci.yml/badge.svg)](https://github.com/dmhalejr/greener/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D26-brightgreen)](https://nodejs.org)
 
 Replay your git commit history into a new repository with preserved dates. Your GitHub contribution graph comes with you.
 
@@ -21,23 +21,23 @@ No install required. **Run from the root of the repo** you want to export:
 
 ```bash
 # Basic: all commits on current branch
-git log --pretty=format:"%H | %aI | %ae | %s" > commits.txt
+git log --pretty=format:"%H | %aI | %an <%ae> | %s" > commits.txt
 ```
 
 **Optional refinements** (paste one of these instead if you need them):
 
 ```bash
 # Only your commits (replace with your work email)
-git log --author="you@company.com" --pretty=format:"%H | %aI | %ae | %s" > commits.txt
+git log --author="you@company.com" --pretty=format:"%H | %aI | %an <%ae> | %s" > commits.txt
 
 # Only commits since a date (ISO 8601)
-git log --since="2023-01-01" --pretty=format:"%H | %aI | %ae | %s" > commits.txt
+git log --since="2023-01-01" --pretty=format:"%H | %aI | %an <%ae> | %s" > commits.txt
 
 # Specific branch (e.g. main)
-git log main --pretty=format:"%H | %aI | %ae | %s" > commits.txt
+git log main --pretty=format:"%H | %aI | %an <%ae> | %s" > commits.txt
 
 # Combine: your commits on main from the last two years
-git log main --author="you@company.com" --since="2023-01-01" --pretty=format:"%H | %aI | %ae | %s" > commits.txt
+git log main --author="you@company.com" --since="2023-01-01" --pretty=format:"%H | %aI | %an <%ae> | %s" > commits.txt
 ```
 
 Transfer `commits.txt` to your personal machine (email, USB, AirDrop, paste into a Gist, `scp`, etc.).
@@ -83,7 +83,7 @@ npx git-greener <command>
 npm install -g git-greener
 ```
 
-Requires Node.js 20 or later.
+Requires Node.js 26 (current LTS) or later.
 
 ---
 
@@ -99,7 +99,7 @@ git-greener extract <repos...> [options]
 
 | Option                     | Description                                                      |
 | -------------------------- | ---------------------------------------------------------------- |
-| `-a, --author <email>`     | Only include commits by this author (matches exact email)        |
+| `-a, --author <pattern>`   | Only include commits whose author name or email matches          |
 | `-s, --since <date>`       | Only commits on or after this date (ISO 8601, e.g. `2024-01-01`) |
 | `-u, --until <date>`       | Only commits on or before this date                              |
 | `-o, --out <file>`         | Write output to this file (default: stdout)                      |
@@ -140,15 +140,15 @@ Replay commit history from a commits file into the **current** repository. Run t
 git-greener replay <file> [options]
 ```
 
-| Option                 | Description                                                                |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `--execute`            | Apply changes (without this, replay is **dry-run only**)                   |
-| `--redact`             | Replace every message with `work commit 1`, `work commit 2`, … for privacy |
-| `--batch`              | Use `git fast-import`; use for very large histories (thousands of commits) |
-| `-y, --yes`            | Do not prompt for confirmation (useful in scripts)                         |
-| `-a, --author <email>` | Only replay commits whose author email matches (e.g. filter to your email) |
-| `-s, --since <date>`   | Only replay commits on or after this date (ISO 8601)                       |
-| `-u, --until <date>`   | Only replay commits on or before this date                                 |
+| Option                | Description                                                                |
+| --------------------- | -------------------------------------------------------------------------- |
+| `--execute`           | Apply changes (without this, replay is **dry-run only**)                   |
+| `--redact`            | Replace every message with `work commit 1`, `work commit 2`, … for privacy |
+| `--batch`             | Use `git fast-import`; use for very large histories (thousands of commits) |
+| `-y, --yes`           | Do not prompt for confirmation (useful in scripts)                         |
+| `-a, --author <text>` | Only replay commits whose author name or email contains this text          |
+| `-s, --since <date>`  | Only replay commits on or after this date (ISO 8601)                       |
+| `-u, --until <date>`  | Only replay commits on or before this date                                 |
 
 **Examples:**
 
@@ -175,13 +175,13 @@ git-greener replay commits.txt --execute --author you@company.com --since 2024-0
 git-greener replay commits.txt --author you@company.com --since 2024-01-01
 ```
 
-**Doing it properly:** (1) Run `replay` **without** `--execute` first and check the summary. (2) Use a clean repo (no uncommitted changes). (3) Use `--author` if the commits file has multiple authors and you only want yours. (4) Use `--redact` if you need to avoid exposing original message content. (5) Use `--batch` only when you have a very large number of commits and dry-run or normal replay is slow.
+**Doing it properly:** (1) Run `replay` **without** `--execute` first and check the summary. (2) Use a clean repo (no staged or modified tracked files; untracked files such as `commits.txt` are fine, and should never be committed). (3) Use `--author` if the commits file has multiple authors and you only want yours. (4) Use `--redact` if you need to avoid exposing original message content. (5) Use `--batch` only when you have a very large number of commits and dry-run or normal replay is slow.
 
 ---
 
 ## How It Works
 
-1. **Extract** reads `git log` and outputs a pipe-delimited text file with commit metadata (SHA, date, author email, subject line).
+1. **Extract** reads `git log` and outputs a pipe-delimited text file with commit metadata (SHA, date, author name and email, subject line). A commit that appears in more than one source repo (the same repo listed twice, or clones and forks that share history) is written once.
 
 2. **Replay** reads that file and creates empty commits (`git commit --allow-empty`) with the original author and committer dates preserved.
 
@@ -194,18 +194,18 @@ git-greener replay commits.txt --author you@company.com --since 2024-01-01
 Each line is one commit, pipe-delimited:
 
 ```
-<sha> | <date> | <author_email> | <subject>
+<sha> | <date> | <author> | <subject>
 ```
 
 - **sha** — Full commit hash (e.g. 40-char SHA-1).
 - **date** — ISO 8601 with timezone (e.g. `2024-03-15T10:30:00-06:00`). This is the **author date** used for the contribution graph.
-- **author_email** — Email of the commit author (used for `--author` filtering on replay).
+- **author** — `Name <email>` of the commit author (used for `--author` filtering on replay). A bare email, as written by older versions, is also accepted.
 - **subject** — First line of the commit message (omitted if you use `--redact` on replay).
 
 Example:
 
 ```
-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0 | 2024-03-15T10:30:00-06:00 | dev@company.com | Add authentication module
+a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0 | 2024-03-15T10:30:00-06:00 | Dev Name <dev@company.com> | Add authentication module
 ```
 
 A 3-field format (`sha | date | subject`) is also supported for backward compatibility. When using the manual `git log` one-liner, the 4-field format is preferred so `--author` filtering works on replay.
@@ -217,7 +217,7 @@ A 3-field format (`sha | date | subject`) is also supported for backward compati
 - **Dry-run by default** -- You must explicitly pass `--execute` to make changes.
 - **Interactive confirmation** -- Shows a summary and asks for confirmation before executing.
 - **Automatic backup** -- Creates a `backup-before-greener-*` branch before any replay.
-- **Dirty repo detection** -- Refuses to run if you have uncommitted changes.
+- **Dirty repo detection** -- Refuses to run if tracked files have staged or unstaged changes. Untracked files are ignored.
 - **No shell injection** -- All git operations use `execFile`, never shell execution.
 - **Commit bodies stripped** -- Only subject lines are extracted, never full commit bodies.
 - **Redact mode** -- `--redact` replaces all messages with generic text for extra privacy.
@@ -229,7 +229,7 @@ A 3-field format (`sha | date | subject`) is also supported for backward compati
 - **Dry-run first** — Always run `replay` without `--execute` and check the commit count and date range before applying.
 - **Export only what you need** — On the source machine, filter by `--author` and optionally `--since` / `--until` so the commits file contains only your commits in the desired window.
 - **Use a dedicated repo** — Replay into a new or empty repo (e.g. `github.com/you/greener-history`), not into an existing project with real code.
-- **Clean working tree** — Replay refuses to run with uncommitted changes; commit or stash first.
+- **Clean working tree** — Replay refuses to run with changes to tracked files; commit or stash those first. Do not commit the commits file itself: it holds the original subjects and author emails.
 - **Redact when unsure** — If employer or client policy is unclear, use `--redact` so only dates (and optionally author) are preserved, not message text.
 - **One commits file per “greener” repo** — You can merge multiple source repos into one file with `extract repo1 repo2 ... --out commits.txt`, then replay once into a single target repo.
 

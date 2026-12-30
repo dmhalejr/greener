@@ -94,4 +94,38 @@ describe('runFastImport', () => {
     expect(log).toContain('second');
     expect(log).toContain('third');
   });
+
+  it('appends to a branch that already has commits', async () => {
+    repo = await createTempGitRepo();
+    process.chdir(repo.path);
+    await gitExec(['commit', '--allow-empty', '-m', 'existing'], { cwd: repo.path });
+    const branch = (await gitExec(['symbolic-ref', '--short', 'HEAD'], { cwd: repo.path })).trim();
+
+    const commits: Commit[] = [
+      { sha: 'aaa', date: '2024-01-01T10:00:00-06:00', message: 'first' },
+      { sha: 'bbb', date: '2024-01-02T14:30:00-06:00', message: 'second' },
+    ];
+    await runFastImport(
+      generateFastImportStream(commits, 'Test User', 'test@example.com', branch, true)
+    );
+
+    const log = await gitExec(['log', '--pretty=format:%s'], { cwd: repo.path });
+    expect(log.split('\n')).toEqual(['second', 'first', 'existing']);
+  });
+
+  it('preserves multi-byte and empty commit messages', async () => {
+    repo = await createTempGitRepo();
+    process.chdir(repo.path);
+    const branch = (await gitExec(['symbolic-ref', '--short', 'HEAD'], { cwd: repo.path })).trim();
+
+    const commits: Commit[] = [
+      { sha: 'aaa', date: '2024-01-01T10:00:00-06:00', message: 'añadir café ☕ 日本語' },
+      { sha: 'bbb', date: '2024-01-02T10:00:00-06:00', message: '' },
+      { sha: 'ccc', date: '2024-01-03T10:00:00-06:00', message: 'after' },
+    ];
+    await runFastImport(generateFastImportStream(commits, 'Test User', 'test@example.com', branch));
+
+    const log = await gitExec(['log', '--pretty=format:%s'], { cwd: repo.path });
+    expect(log.split('\n')).toEqual(['after', '', 'añadir café ☕ 日本語']);
+  });
 });
