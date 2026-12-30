@@ -14,8 +14,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # macos-15, not macos-latest: jobs on macos-latest sat unclaimed until GitHub cancelled them.
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # macos-15-intel, not macos-latest: jobs on the arm64 macOS runners (macos-latest, macos-15)
+        # sat unclaimed until GitHub cancelled them. Intel runners are a separate pool.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
         node-version: [26]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
